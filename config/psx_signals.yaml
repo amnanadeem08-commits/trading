@@ -1,0 +1,16 @@
+# PSX deterministic scanner configuration
+psx_signals:
+  min_history_days: 60
+  ema_fast_period: 20
+  ema_slow_period: 50
+  rsi_period: 14
+  macd_fast: 12
+  macd_slow: 26
+  macd_signal: 9
+  atr_period: 14
+  volume_sma_period: 20
+  bullish_rsi_min: 52.0
+  bearish_rsi_max: 48.0
+  volume_confirmation_ratio: 1.10
+  buy_score_threshold: 3.0
+  sell_score_threshold: -3.0

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from pydantic import AliasChoices, Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,6 +18,12 @@ from models.common import ConfigurationError, PlatformModel
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _ENV_PATH = _PROJECT_ROOT / ".env"
 _ENV_TXT_PATH = _PROJECT_ROOT / ".env.txt"
+_BIA_ENV_PATH = _PROJECT_ROOT / "bia.env"
+_BINANCE_CREDENTIAL_KEYS = ("BINANCE_API_KEY", "BINANCE_API_SECRET")
+_PREEXISTING_BINANCE_ENV = {
+    key: str(os.environ.get(key) or "").strip()
+    for key in _BINANCE_CREDENTIAL_KEYS
+}
 
 
 def load_project_env() -> None:
@@ -24,6 +31,21 @@ def load_project_env() -> None:
     load_dotenv(_ENV_PATH, encoding="utf-8-sig")
     if _ENV_TXT_PATH.is_file():
         load_dotenv(_ENV_TXT_PATH, encoding="utf-8-sig", override=False)
+
+    bia_values = (
+        dotenv_values(_BIA_ENV_PATH, encoding="utf-8-sig")
+        if _BIA_ENV_PATH.is_file()
+        else {}
+    )
+    for key in _BINANCE_CREDENTIAL_KEYS:
+        preexisting_value = _PREEXISTING_BINANCE_ENV.get(key, "")
+        if preexisting_value:
+            os.environ[key] = preexisting_value
+            continue
+
+        bia_value = str(bia_values.get(key) or "").strip()
+        if bia_value:
+            os.environ[key] = bia_value
 
 
 load_project_env()

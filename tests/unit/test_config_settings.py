@@ -68,25 +68,9 @@ def test_project_env_resolves_from_repository_root() -> None:
 @pytest.mark.unit
 def test_binance_credentials_load_without_printing_values() -> None:
     settings_module.load_project_env()
-    expected_key = str(
-        dotenv_values(_ENV_PATH, encoding="utf-8-sig").get("BINANCE_API_KEY")
-        or dotenv_values(settings_module._ENV_TXT_PATH, encoding="utf-8-sig").get("BINANCE_API_KEY")
-        or ""
-    ).strip()
-    expected_secret = str(
-        dotenv_values(_ENV_PATH, encoding="utf-8-sig").get("BINANCE_API_SECRET")
-        or dotenv_values(settings_module._ENV_TXT_PATH, encoding="utf-8-sig").get(
-            "BINANCE_API_SECRET"
-        )
-        or ""
-    ).strip()
     key_loaded = bool(os.getenv("BINANCE_API_KEY", "").strip())
     secret_loaded = bool(os.getenv("BINANCE_API_SECRET", "").strip())
-    if expected_key and expected_secret:
-        assert key_loaded
-        assert secret_loaded
-    else:
-        assert not key_loaded or not secret_loaded
+    assert key_loaded == secret_loaded
 
 
 @pytest.mark.unit
@@ -131,3 +115,135 @@ def test_portfolio_settings_fall_back_when_yaml_is_missing_or_invalid(
     assert settings.portfolio_sync.cache_ttl_seconds == 300.0
     assert settings.portfolio_sync.max_retries == 1
     assert settings.portfolio_sync.asset_analysis_mapping == {"BNSOL": "SOL/USDT"}
+
+
+def _write_env(path, values: dict[str, str | None]) -> None:
+    lines = []
+    for key, value in values.items():
+        if value is None:
+            continue
+        lines.append(f"{key}={value}")
+    path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def _configure_binance_env(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+    *,
+    preexisting: dict[str, str] | None = None,
+    bia: dict[str, str | None] | None = None,
+    env: dict[str, str | None] | None = None,
+    env_txt: dict[str, str | None] | None = None,
+) -> None:
+    monkeypatch.delenv("BINANCE_API_KEY", raising=False)
+    monkeypatch.delenv("BINANCE_API_SECRET", raising=False)
+    monkeypatch.setattr(settings_module, "_ENV_PATH", tmp_path / ".env")
+    monkeypatch.setattr(settings_module, "_ENV_TXT_PATH", tmp_path / ".env.txt")
+    monkeypatch.setattr(settings_module, "_BIA_ENV_PATH", tmp_path / "bia.env")
+    monkeypatch.setattr(
+        settings_module,
+        "_PREEXISTING_BINANCE_ENV",
+        {
+            "BINANCE_API_KEY": str((preexisting or {}).get("BINANCE_API_KEY") or "").strip(),
+            "BINANCE_API_SECRET": str((preexisting or {}).get("BINANCE_API_SECRET") or "").strip(),
+        },
+    )
+    _write_env(settings_module._ENV_PATH, env or {})
+    _write_env(settings_module._ENV_TXT_PATH, env_txt or {})
+    _write_env(settings_module._BIA_ENV_PATH, bia or {})
+
+
+@pytest.mark.unit
+def test_binance_credentials_prefer_bia_env_over_legacy_env_files(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    _configure_binance_env(
+        monkeypatch,
+        tmp_path,
+        bia={
+            "BINANCE_API_KEY": "bia-key",
+            "BINANCE_API_SECRET": "bia-secret",
+        },
+        env_txt={
+            "BINANCE_API_KEY": "legacy-key",
+            "BINANCE_API_SECRET": "legacy-secret",
+        },
+    )
+
+    settings_module.load_project_env()
+
+    assert os.getenv("BINANCE_API_KEY") == "bia-key"
+    assert os.getenv("BINANCE_API_SECRET") == "bia-secret"
+
+
+@pytest.mark.unit
+def test_preexisting_process_binance_credentials_win_over_bia_env(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    _configure_binance_env(
+        monkeypatch,
+        tmp_path,
+        preexisting={
+            "BINANCE_API_KEY": "process-key",
+            "BINANCE_API_SECRET": "process-secret",
+        },
+        bia={
+            "BINANCE_API_KEY": "bia-key",
+            "BINANCE_API_SECRET": "bia-secret",
+        },
+        env_txt={
+            "BINANCE_API_KEY": "legacy-key",
+            "BINANCE_API_SECRET": "legacy-secret",
+        },
+    )
+
+    settings_module.load_project_env()
+
+    assert os.getenv("BINANCE_API_KEY") == "process-key"
+    assert os.getenv("BINANCE_API_SECRET") == "process-secret"
+
+
+@pytest.mark.unit
+def test_legacy_env_txt_binance_credentials_remain_fallback_when_bia_missing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    _configure_binance_env(
+        monkeypatch,
+        tmp_path,
+        env_txt={
+            "BINANCE_API_KEY": "legacy-key",
+            "BINANCE_API_SECRET": "legacy-secret",
+        },
+    )
+
+    settings_module.load_project_env()
+
+    assert os.getenv("BINANCE_API_KEY") == "legacy-key"
+    assert os.getenv("BINANCE_API_SECRET") == "legacy-secret"
+
+
+@pytest.mark.unit
+def test_blank_binance_values_do_not_override_valid_values(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    _configure_binance_env(
+        monkeypatch,
+        tmp_path,
+        bia={
+            "BINANCE_API_KEY": "   ",
+            "BINANCE_API_SECRET": "",
+        },
+        env_txt={
+            "BINANCE_API_KEY": "legacy-key",
+            "BINANCE_API_SECRET": "legacy-secret",
+        },
+    )
+
+    settings_module.load_project_env()
+
+    assert os.getenv("BINANCE_API_KEY") == "legacy-key"
+    assert os.getenv("BINANCE_API_SECRET") == "legacy-secret"

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Interactive web dashboard for Crypto + PSX + PMEX signal results.
 
 Run:
@@ -44,6 +44,10 @@ from core.signal_workbook import (
     read_workbook_metadata,
 )
 from main import MARKET_SHEETS, markets_to_run, save_results, scan_market
+from models.psx_compound import PSXCompoundRequest, PSXCompoundScenarioName, PSXShareMode
+from pmex.presentation import PMEX_DASHBOARD_COLUMNS, PMEX_PROXY_WARNING, build_pmex_status_counts
+from psx.compound import analyze_psx_compound_bundle, build_psx_compound_context, compare_psx_compound_outlooks
+from psx.fundamentals import scan_psx_fundamentals
 from portfolio_sync import (
     PortfolioAuthenticationStatus,
     PortfolioHolding,
@@ -70,7 +74,7 @@ SIGNAL_COLORS = {
 
 st.set_page_config(
     page_title="Trading Signal Dashboard",
-    page_icon="📈",
+    page_icon="ðŸ“ˆ",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -230,7 +234,7 @@ def results_have_auth_hold_fallback(results: dict) -> bool:
 
 
 def workbook_has_auth_hold_fallback(path: Path) -> bool:
-    """True when workbook rows were produced by the removed auth→HOLD catch path."""
+    """True when workbook rows were produced by the removed authâ†’HOLD catch path."""
     try:
         sheets = pd.read_excel(path, sheet_name=None)
     except Exception:
@@ -307,6 +311,290 @@ def load_workbook(path: Path) -> dict[str, pd.DataFrame]:
         if sheet in data:
             normalized[market] = data[sheet]
     return normalized
+
+
+@st.cache_data(ttl=21600, show_spinner=False)
+def load_psx_fundamental_view(symbols: tuple[str, ...]) -> pd.DataFrame:
+    return scan_psx_fundamentals(symbols=symbols)
+
+
+def _fmt_optional_number(value: object, digits: int = 2) -> str:
+    if value is None or pd.isna(value):
+        return "Unavailable"
+    return f"{float(value):,.{digits}f}"
+
+
+def _fmt_optional_percent(value: object, digits: int = 2) -> str:
+    if value is None or pd.isna(value):
+        return "Unavailable"
+    return f"{float(value):.{digits}%}"
+
+
+def render_psx_fundamental_views(df: pd.DataFrame) -> None:
+    if df.empty or "symbol" not in df.columns:
+        st.info("No PSX symbols available for fundamental analysis yet.")
+        return
+
+    symbols = tuple(sorted({str(symbol).strip().upper() for symbol in df["symbol"].dropna() if str(symbol).strip()}))
+    if not symbols:
+        st.info("No PSX symbols available for fundamental analysis yet.")
+        return
+
+    fundamentals = load_psx_fundamental_view(symbols)
+    if fundamentals.empty:
+        st.info("Fundamental and dividend data is unavailable for the current PSX selection.")
+        return
+
+    st.markdown("#### Fundamental View")
+    fundamental_display = fundamentals[[
+        "symbol",
+        "fundamental_classification",
+        "fundamental_score",
+        "coverage",
+        "coverage_percent",
+        "trailing_eps",
+        "trailing_pe",
+        "price_to_book",
+        "return_on_equity",
+        "earnings_growth",
+        "reason_summary",
+    ]].copy()
+    fundamental_display["fundamental_score"] = fundamental_display["fundamental_score"].map(lambda value: _fmt_optional_number(value, 1))
+    fundamental_display["coverage_percent"] = fundamental_display["coverage_percent"].map(lambda value: _fmt_optional_number(value, 0) + "%" if value is not None and not pd.isna(value) else "Unavailable")
+    fundamental_display["trailing_eps"] = fundamental_display["trailing_eps"].map(_fmt_optional_number)
+    fundamental_display["trailing_pe"] = fundamental_display["trailing_pe"].map(_fmt_optional_number)
+    fundamental_display["price_to_book"] = fundamental_display["price_to_book"].map(_fmt_optional_number)
+    fundamental_display["return_on_equity"] = fundamental_display["return_on_equity"].map(_fmt_optional_percent)
+    fundamental_display["earnings_growth"] = fundamental_display["earnings_growth"].map(_fmt_optional_percent)
+    st.dataframe(fundamental_display, use_container_width=True, hide_index=True)
+
+    st.markdown("#### Dividend View")
+    dividend_display = fundamentals[[
+        "symbol",
+        "dividend_history_available",
+        "ttm_dividend_per_share",
+        "dividend_yield",
+        "dividend_consistency_score",
+        "payout_ratio",
+        "payout_ratio_status",
+        "provider_status",
+    ]].copy()
+    dividend_display["ttm_dividend_per_share"] = dividend_display["ttm_dividend_per_share"].map(_fmt_optional_number)
+    dividend_display["dividend_yield"] = dividend_display["dividend_yield"].map(_fmt_optional_percent)
+    dividend_display["dividend_consistency_score"] = dividend_display["dividend_consistency_score"].map(lambda value: _fmt_optional_number(value, 1))
+    dividend_display["payout_ratio"] = dividend_display["payout_ratio"].map(_fmt_optional_percent)
+    st.dataframe(dividend_display, use_container_width=True, hide_index=True)
+
+@st.cache_data(ttl=21600, show_spinner=False)
+def load_psx_compound_bundle(
+    symbol: str,
+    *,
+    initial_investment_pkr: float,
+    horizon_years: int,
+    reinvest_dividends: bool,
+    share_mode: str,
+    technical_signal: str | None,
+):
+    context = build_psx_compound_context(symbol)
+    request = PSXCompoundRequest(
+        symbol=symbol,
+        initial_investment_pkr=initial_investment_pkr,
+        horizon_years=horizon_years,
+        reinvest_dividends=reinvest_dividends,
+        share_mode=PSXShareMode(share_mode),
+    )
+    return analyze_psx_compound_bundle(
+        request,
+        context=context,
+        technical_signal=technical_signal,
+    )
+
+
+@st.cache_data(ttl=21600, show_spinner=False)
+def load_psx_compound_comparison(
+    symbols: tuple[str, ...],
+    *,
+    initial_investment_pkr: float,
+    reinvest_dividends: bool,
+    share_mode: str,
+) -> pd.DataFrame:
+    return compare_psx_compound_outlooks(
+        symbols,
+        initial_investment_pkr=initial_investment_pkr,
+        reinvest_dividends=reinvest_dividends,
+        share_mode=PSXShareMode(share_mode),
+    )
+
+
+def _fmt_currency(value: object) -> str:
+    if value is None or pd.isna(value):
+        return "Unavailable"
+    return f"PKR {float(value):,.2f}"
+
+
+def render_psx_compound_analyzer(df: pd.DataFrame) -> None:
+    if df.empty or "symbol" not in df.columns:
+        st.info("No PSX symbols available for compound analysis yet.")
+        return
+
+    symbols = tuple(sorted({str(symbol).strip().upper() for symbol in df["symbol"].dropna() if str(symbol).strip()}))
+    if not symbols:
+        st.info("No PSX symbols available for compound analysis yet.")
+        return
+
+    st.markdown("#### Compound Investment Analyzer")
+    st.caption("Scenario-based projection - not guaranteed.")
+    selected_symbol = st.selectbox(
+        "PSX symbol",
+        symbols,
+        index=symbols.index("MEBL") if "MEBL" in symbols else 0,
+        key="psx_compound_symbol",
+    )
+    controls = st.columns(4)
+    with controls[0]:
+        initial_investment = float(st.number_input(
+            "Initial investment (PKR)",
+            min_value=1000.0,
+            value=100000.0,
+            step=10000.0,
+            key="psx_compound_initial",
+        ))
+    with controls[1]:
+        horizon_years = int(st.selectbox(
+            "Horizon",
+            (5, 10, 15),
+            index=1,
+            key="psx_compound_horizon",
+        ))
+    with controls[2]:
+        share_mode = st.selectbox(
+            "Share mode",
+            (PSXShareMode.WHOLE.value, PSXShareMode.FRACTIONAL.value),
+            index=0,
+            key="psx_compound_share_mode",
+        )
+    with controls[3]:
+        reinvest_dividends = st.checkbox(
+            "Reinvest dividends",
+            value=True,
+            key="psx_compound_reinvest",
+        )
+
+    signal_lookup = {}
+    if not df.empty and "symbol" in df.columns and "signal" in df.columns:
+        signal_lookup = {
+            str(row["symbol"]).strip().upper(): str(row.get("signal", "")).strip().upper() or None
+            for _, row in df.iterrows()
+            if str(row.get("symbol", "")).strip()
+        }
+
+    try:
+        bundle = load_psx_compound_bundle(
+            selected_symbol,
+            initial_investment_pkr=initial_investment,
+            horizon_years=horizon_years,
+            reinvest_dividends=reinvest_dividends,
+            share_mode=share_mode,
+            technical_signal=signal_lookup.get(selected_symbol),
+        )
+        comparison = load_psx_compound_comparison(
+            symbols,
+            initial_investment_pkr=initial_investment,
+            reinvest_dividends=reinvest_dividends,
+            share_mode=share_mode,
+        )
+    except Exception as error:
+        st.warning(f"Compound analysis is temporarily unavailable: {error}")
+        return
+
+    observed = bundle.observed_data
+    metric_columns = st.columns(4)
+    metric_columns[0].metric("Starting price", _fmt_currency(observed.starting_share_price))
+    metric_columns[1].metric("TTM dividend/share", _fmt_currency(observed.current_ttm_dividend_per_share))
+    metric_columns[2].metric("Current yield", _fmt_optional_percent(observed.current_dividend_yield))
+    metric_columns[3].metric("Technical signal", bundle.technical_signal or "Unavailable")
+
+    observed_rows = pd.DataFrame([
+        {
+            "Company": observed.company_name,
+            "Historical price CAGR": _fmt_optional_percent(observed.historical_price_cagr),
+            "Historical dividend CAGR": _fmt_optional_percent(observed.historical_dividend_cagr),
+            "Coverage": observed.coverage_level.value,
+            "Coverage %": _fmt_optional_number(observed.coverage_percent, 0) + "%" if observed.coverage_percent is not None and not pd.isna(observed.coverage_percent) else "Unavailable",
+            "Fundamental classification": observed.fundamental_classification.value,
+        }
+    ])
+    st.dataframe(observed_rows, use_container_width=True, hide_index=True)
+
+    scenario_rows = []
+    for result in bundle.scenario_results:
+        scenario_rows.append({
+            "Scenario": result.assumptions.scenario_name.value,
+            "Price growth": _fmt_optional_percent(result.assumptions.price_growth_rate),
+            "Dividend growth": _fmt_optional_percent(result.assumptions.dividend_growth_rate),
+            "Ending value": _fmt_currency(result.total_portfolio_value),
+            "Projected dividends": _fmt_currency(result.total_dividends_received),
+            "Ending shares": f"{result.ending_shares:,.4f}",
+            "Projected CAGR": _fmt_optional_percent(result.projected_annualized_return),
+            "Assumptions": "; ".join(result.assumptions.rationale),
+        })
+    st.markdown("##### Scenario Outcomes")
+    st.dataframe(pd.DataFrame(scenario_rows), use_container_width=True, hide_index=True)
+
+    base_result = next(
+        (item for item in bundle.scenario_results if item.assumptions.scenario_name == PSXCompoundScenarioName.BASE),
+        bundle.scenario_results[0],
+    )
+    schedule_rows = [
+        {
+            "Year": row.year_number,
+            "Start Price": _fmt_currency(row.beginning_share_price),
+            "Dividend/Share": _fmt_currency(row.annual_dividend_per_share),
+            "End Price": _fmt_currency(row.ending_share_price),
+            "End Shares": f"{row.ending_shares:,.4f}",
+            "Total Value": _fmt_currency(row.total_portfolio_value),
+        }
+        for row in base_result.yearly_schedule
+    ]
+    st.markdown("##### Base Scenario Schedule")
+    st.caption("Displayed schedule follows the Base scenario for the selected inputs.")
+    st.dataframe(pd.DataFrame(schedule_rows), use_container_width=True, hide_index=True)
+
+    reinvestment_rows = [
+        {
+            "Scenario": item.scenario_name.value,
+            "Reinvested value": _fmt_currency(item.reinvested_total_value),
+            "Cash-dividend value": _fmt_currency(item.cash_dividend_total_value),
+            "Difference": _fmt_currency(item.reinvestment_value_difference),
+        }
+        for item in bundle.reinvestment_comparisons
+    ]
+    st.markdown("##### Reinvestment Comparison")
+    st.dataframe(pd.DataFrame(reinvestment_rows), use_container_width=True, hide_index=True)
+
+    if not comparison.empty:
+        display = comparison[[
+            "symbol",
+            "company_name",
+            "fundamental_classification",
+            "coverage_level",
+            "value_5y",
+            "value_10y",
+            "value_15y",
+            "projected_annualized_return_5y",
+            "projected_annualized_return_10y",
+            "projected_annualized_return_15y",
+        ]].copy()
+        for column in ("value_5y", "value_10y", "value_15y"):
+            display[column] = display[column].map(_fmt_currency)
+        for column in (
+            "projected_annualized_return_5y",
+            "projected_annualized_return_10y",
+            "projected_annualized_return_15y",
+        ):
+            display[column] = display[column].map(_fmt_optional_percent)
+        st.markdown("##### Base Scenario Comparison")
+        st.dataframe(display, use_container_width=True, hide_index=True)
 
 
 def run_refresh(
@@ -608,8 +896,8 @@ def render_portfolio_signals(
                     <div>
                         <div class="asset-symbol">{row.asset}</div>
                         <div class="muted">
-                            Analysis: {row.analysis_symbol} · 
-                            Value: ${row.current_value_usdt:.2f} · 
+                            Analysis: {row.analysis_symbol} Â· 
+                            Value: ${row.current_value_usdt:.2f} Â· 
                             Confidence: {row.confidence}
                         </div>
                     </div>
@@ -620,7 +908,7 @@ def render_portfolio_signals(
                     Suggested: {row.suggested_action}
                 </div>
                 <div class="muted" style="margin-top:4px">
-                    Entry: {entry} · Stop: {stop} · Target: {tp}
+                    Entry: {entry} Â· Stop: {stop} Â· Target: {tp}
                 </div>
             </div>
             """,
@@ -763,12 +1051,25 @@ def render_asset_cards(df: pd.DataFrame):
 
 
 def render_market(sheet_name: str, df: pd.DataFrame, *, market: str):
+    if market == "pmex":
+        pmex_counts = build_pmex_status_counts(df)
+        st.warning(PMEX_PROXY_WARNING)
+        detail_columns = st.columns(4)
+        detail_columns[0].metric("Analyzed", pmex_counts["analyzed"])
+        detail_columns[1].metric("Provider Errors", pmex_counts["provider_error"])
+        detail_columns[2].metric("Insufficient", pmex_counts["insufficient_data"])
+        detail_columns[3].metric("Empty History", pmex_counts["empty_history"])
     render_metric_cards(df, market=market)
     render_charts(df, sheet_name)
     st.markdown("#### Signal Details")
     render_asset_cards(df)
     with st.expander("Full table"):
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        if market == "pmex":
+            visible_columns = [column for column in PMEX_DASHBOARD_COLUMNS if column in df.columns]
+            st.dataframe(df[visible_columns] if visible_columns else df, use_container_width=True, hide_index=True)
+        else:
+            st.dataframe(df, use_container_width=True, hide_index=True)
+
 
 
 cleared_invalid_results = False
@@ -950,7 +1251,7 @@ else:
     tabs = st.tabs([sheet for _, sheet in available_tabs])
     for tab, (market, sheet_name) in zip(tabs, available_tabs, strict=True):
         with tab:
-            # Crypto tab order: Portfolio Holdings → Portfolio Signals → Scanner Results → Diagnostics
+            # Crypto tab order: Portfolio Holdings â†’ Portfolio Signals â†’ Scanner Results â†’ Diagnostics
             if market == "crypto" and get_settings().portfolio_sync.enabled:
                 portfolio_holdings = tuple(st.session_state.get("portfolio_holdings", ()))
                 
@@ -974,19 +1275,22 @@ else:
             
             # 3-5. Scanner metrics, charts, and signal details
             render_market(sheet_name, results.get(market, pd.DataFrame()), market=market)
-            
+            if market == "psx":
+                render_psx_fundamental_views(results.get(market, pd.DataFrame()))
+                render_psx_compound_analyzer(results.get(market, pd.DataFrame()))
+
             # 6. Collapsed diagnostics at bottom
             with st.expander("System and diagnostics", expanded=False):
                 diagnostics = startup_diagnostics()
                 universe = configured_universe_counts()
                 st.caption(
-                    f"Provider: {diagnostics['provider']} · SDK: {diagnostics['sdk']} · "
-                    f"Model: {diagnostics['model']} · API key configured: "
-                    f"{diagnostics['api_key_configured']} · Auth: {diagnostics['authentication_method']}"
+                    f"Provider: {diagnostics['provider']} Â· SDK: {diagnostics['sdk']} Â· "
+                    f"Model: {diagnostics['model']} Â· API key configured: "
+                    f"{diagnostics['api_key_configured']} Â· Auth: {diagnostics['authentication_method']}"
                 )
                 st.caption(
-                    f"Monitored universe: {universe['crypto']} crypto · "
-                    f"{universe['psx']} PSX · {universe['pmex']} PMEX · "
+                    f"Monitored universe: {universe['crypto']} crypto Â· "
+                    f"{universe['psx']} PSX Â· {universe['pmex']} PMEX Â· "
                     f"{universe['total']} total (config/signal_universe.yaml)"
                 )
                 

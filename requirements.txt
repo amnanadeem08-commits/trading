@@ -3,7 +3,6 @@ pydantic>=2.10.0
 pydantic-settings>=2.7.0
 PyYAML>=6.0.2
 python-dotenv>=1.0.0
-
 # Development and quality gates
 pytest>=8.3.0
 pytest-cov>=6.0.0
@@ -13,7 +12,6 @@ black>=24.10.0
 types-PyYAML>=6.0.12
 import-linter>=2.1
 pre-commit>=4.0.0
-
 # Legacy application dependencies (pre-Phase 0 migration — retained for backward compatibility)
 ccxt>=4.3.0
 pandas>=2.0.0
@@ -24,3 +22,6 @@ yfinance>=0.2.40
 openpyxl>=3.1.0
 streamlit>=1.40.0
 plotly>=5.20.0
+fastapi>=0.115.0
+uvicorn>=0.32.0
+httpx>=0.28.0

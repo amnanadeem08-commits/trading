@@ -1,0 +1,13 @@
+# PSX fundamental and dividend analysis configuration
+psx_fundamentals:
+  provider: yahoo_finance
+  cache_enabled: true
+  cache_max_entries: 128
+  annual_statement_limit: 5
+  dividend_cagr_min_years: 3
+  coverage_high_threshold: 70.0
+  coverage_medium_threshold: 45.0
+  strong_score_threshold: 75.0
+  acceptable_score_threshold: 60.0
+  mixed_score_threshold: 40.0
+  stale_dividend_days: 550

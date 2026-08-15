@@ -1,0 +1,22 @@
+# PSX data foundation configuration
+psx:
+  market_id: equity:psx
+  exchange: PSX
+  provider: yahoo_finance
+  provider_suffix: .KA
+  timezone: Asia/Karachi
+  default_timeframe: 1d
+  default_period: max
+  cache_enabled: true
+  cache_max_entries: 256
+  repository_enabled: true
+  symbol_source: signal_universe
+  sample_symbols:
+    - MEBL
+    - HBL
+    - UBL
+    - ENGRO
+    - LUCK
+    - FFC
+    - OGDC
+    - PPL

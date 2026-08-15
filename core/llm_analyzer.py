@@ -13,6 +13,7 @@ Optional:
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 import requests
@@ -43,6 +44,21 @@ class AIAuthenticationError(RuntimeError):
 
 class AIExecutionError(RuntimeError):
     """Raised when the configured provider fails during analysis."""
+
+
+class AIRateLimitError(AIExecutionError):
+    """Raised when a provider remains rate-limited after bounded retries."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after_seconds: float | None = None,
+        attempts: int = 1,
+    ) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
+        self.attempts = attempts
 
 
 SYSTEM_PROMPT = """You are a disciplined trading analyst. You are given
@@ -76,6 +92,9 @@ exact schema:
 REQUIRED_FIELDS = {"signal", "confidence", "reasoning", "fomo_fear_note", "invalidation"}
 VALID_SIGNALS = {"BUY", "SELL", "HOLD"}
 VALID_CONFIDENCE = {"low", "medium", "high"}
+RATE_LIMIT_MAX_ATTEMPTS = 3
+RATE_LIMIT_BASE_DELAY_SECONDS = 1.0
+RATE_LIMIT_MAX_DELAY_SECONDS = 8.0
 
 
 def build_user_prompt(
@@ -110,6 +129,78 @@ def safe_error_message(error: Exception) -> str:
 
 def _env(name: str) -> str:
     return os.getenv(name, "").strip()
+
+
+def _status_code_from_error(error: Exception) -> int | None:
+    for attr in ("status_code", "status"):
+        value = getattr(error, attr, None)
+        if isinstance(value, int):
+            return value
+    response = getattr(error, "response", None)
+    value = getattr(response, "status_code", None)
+    if isinstance(value, int):
+        return value
+    return None
+
+
+def _headers_from_response(response: object) -> dict[str, str]:
+    headers = getattr(response, "headers", None)
+    if isinstance(headers, dict):
+        return {str(key): str(value) for key, value in headers.items()}
+    return {}
+
+
+def _retry_after_seconds_from_headers(headers: dict[str, str]) -> float | None:
+    for key, value in headers.items():
+        if key.lower() == "retry-after":
+            try:
+                return max(0.0, float(value))
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def _retry_after_seconds_from_message(message: str) -> float | None:
+    patterns = [
+        r"retry_after_seconds(?:_raw)?[^0-9]*(\d+(?:\.\d+)?)",
+        r"retry-after[^0-9]*(\d+(?:\.\d+)?)",
+    ]
+    lowered = message.lower()
+    for pattern in patterns:
+        match = re.search(pattern, lowered)
+        if match:
+            try:
+                return max(0.0, float(match.group(1)))
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def _retry_after_seconds_from_error(error: Exception) -> float | None:
+    response = getattr(error, "response", None)
+    retry_after = _retry_after_seconds_from_headers(_headers_from_response(response))
+    if retry_after is not None:
+        return retry_after
+    return _retry_after_seconds_from_message(safe_error_message(error))
+
+
+def _is_rate_limit_error(error: Exception) -> bool:
+    status_code = _status_code_from_error(error)
+    if status_code == 429:
+        return True
+    message = safe_error_message(error).lower()
+    return "429" in message and "rate" in message
+
+
+def _rate_limit_delay_seconds(attempt: int, retry_after_seconds: float | None) -> float:
+    if retry_after_seconds is not None:
+        return retry_after_seconds
+    delay = RATE_LIMIT_BASE_DELAY_SECONDS * (2 ** max(0, attempt - 1))
+    return min(delay, RATE_LIMIT_MAX_DELAY_SECONDS)
+
+
+def _sleep_for_rate_limit(attempt: int, retry_after_seconds: float | None) -> None:
+    time.sleep(_rate_limit_delay_seconds(attempt, retry_after_seconds))
 
 
 def configured_provider() -> str:
@@ -411,68 +502,93 @@ def analyze_with_gemini(user_prompt: str) -> dict:
     last_error = None
     for model in gemini_model_candidates():
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        response = requests.post(url, params={"key": api_key}, json=payload, timeout=45)
-        if response.status_code == 404:
-            last_error = RuntimeError(f"Gemini model not found or unavailable: {model}")
-            continue
-        if response.status_code in {400, 401, 403}:
-            raise AIAuthenticationError("Gemini authentication failed. Check GEMINI_API_KEY.")
-        try:
-            response.raise_for_status()
-            data = response.json()
-            parts = data["candidates"][0]["content"].get("parts", [])
-            text = "".join(part.get("text", "") for part in parts).strip()
-            result = parse_json_response(text)
-            result["model"] = model
-            return result
-        except (AIExecutionError, json.JSONDecodeError) as error:
-            raise AIExecutionError(
-                f"Gemini returned an invalid analysis response: {safe_error_message(error)}"
-            ) from error
-        except Exception as error:
-            last_error = error
-            break
+        for attempt in range(1, RATE_LIMIT_MAX_ATTEMPTS + 1):
+            response = requests.post(url, params={"key": api_key}, json=payload, timeout=45)
+            if response.status_code == 404:
+                last_error = RuntimeError(f"Gemini model not found or unavailable: {model}")
+                break
+            if response.status_code in {400, 401, 403}:
+                raise AIAuthenticationError("Gemini authentication failed. Check GEMINI_API_KEY.")
+            if response.status_code == 429:
+                retry_after = _retry_after_seconds_from_headers(_headers_from_response(response))
+                message = safe_error_message(
+                    RuntimeError(f"Gemini rate limit (HTTP 429) for model {model}.")
+                )
+                if attempt < RATE_LIMIT_MAX_ATTEMPTS:
+                    _sleep_for_rate_limit(attempt, retry_after)
+                    continue
+                raise AIRateLimitError(
+                    f"Gemini rate limit after {attempt} attempts: {message}",
+                    retry_after_seconds=retry_after,
+                    attempts=attempt,
+                )
+            try:
+                response.raise_for_status()
+                data = response.json()
+                parts = data["candidates"][0]["content"].get("parts", [])
+                text = "".join(part.get("text", "") for part in parts).strip()
+                result = parse_json_response(text)
+                result["model"] = model
+                return result
+            except (AIExecutionError, json.JSONDecodeError) as error:
+                raise AIExecutionError(
+                    f"Gemini returned an invalid analysis response: {safe_error_message(error)}"
+                ) from error
+            except Exception as error:
+                last_error = error
+                break
 
     raise AIExecutionError(safe_error_message(last_error or RuntimeError("Gemini request failed")))
 
 
 def analyze_with_openrouter(user_prompt: str, max_tokens: int | None = None) -> dict:
     client = create_openrouter_client()
-    try:
-        response = client.chat.completions.create(
-            model=model_for_provider("openrouter"),
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-            max_tokens=max_tokens or MAX_TOKENS,
-            response_format={"type": "json_object"},
-            extra_headers={
-                "HTTP-Referer": "http://127.0.0.1:8502",
-                "X-Title": "Trading Signal Dashboard",
-            },
-        )
-        text = response.choices[0].message.content.strip()
-        result = parse_json_response(text)
-        result["model"] = response.model or model_for_provider("openrouter")
-        return result
-    except (AIExecutionError, json.JSONDecodeError) as error:
-        raise AIExecutionError(
-            f"OpenRouter returned an invalid analysis response: {safe_error_message(error)}"
-        ) from error
-    except Exception as error:
-        message = safe_error_message(error)
-        if (
-            "authentication" in message.lower()
-            or "api key" in message.lower()
-            or "401" in message
-            or "403" in message
-        ):
-            raise AIAuthenticationError(
-                "OpenRouter authentication failed. Check OPENROUTER_API_KEY."
+    for attempt in range(1, RATE_LIMIT_MAX_ATTEMPTS + 1):
+        try:
+            response = client.chat.completions.create(
+                model=model_for_provider("openrouter"),
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=0.1,
+                max_tokens=max_tokens or MAX_TOKENS,
+                response_format={"type": "json_object"},
+                extra_headers={
+                    "HTTP-Referer": "http://127.0.0.1:8502",
+                    "X-Title": "Trading Signal Dashboard",
+                },
+            )
+            text = response.choices[0].message.content.strip()
+            result = parse_json_response(text)
+            result["model"] = response.model or model_for_provider("openrouter")
+            return result
+        except (AIExecutionError, json.JSONDecodeError) as error:
+            raise AIExecutionError(
+                f"OpenRouter returned an invalid analysis response: {safe_error_message(error)}"
             ) from error
-        raise AIExecutionError(message) from error
+        except Exception as error:
+            message = safe_error_message(error)
+            if (
+                "authentication" in message.lower()
+                or "api key" in message.lower()
+                or "401" in message
+                or "403" in message
+            ):
+                raise AIAuthenticationError(
+                    "OpenRouter authentication failed. Check OPENROUTER_API_KEY."
+                ) from error
+            if _is_rate_limit_error(error):
+                retry_after = _retry_after_seconds_from_error(error)
+                if attempt < RATE_LIMIT_MAX_ATTEMPTS:
+                    _sleep_for_rate_limit(attempt, retry_after)
+                    continue
+                raise AIRateLimitError(
+                    f"OpenRouter rate limit after {attempt} attempts: {message}",
+                    retry_after_seconds=retry_after,
+                    attempts=attempt,
+                ) from error
+            raise AIExecutionError(message) from error
 
 
 def analyze(

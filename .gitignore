@@ -30,6 +30,10 @@ build/
 # Environment
 .env
 .env.local
+.env.txt
+.env.*
+!.env.example
+bia.env
 
 # OS
 .DS_Store
@@ -41,3 +45,8 @@ signals_*.csv
 
 # Certification (generated — keep in CI artifact, optional local)
 # PHASE0_CERTIFICATION.md
+
+# Local Codex/temp files
+.codex/
+.codex*.log
+%temp%/

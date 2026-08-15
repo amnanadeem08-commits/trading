@@ -1,3 +1,6 @@
-# Registered markets (Rule R10 — plugin registry)
-# Connectors are registered here. No implementations in Phase 0.
-markets: []
+# Registered markets (Rule R10 ? plugin registry)
+markets:
+  - market_id: "commodity:pmex"
+    connector_class: "connectors.pmex_foundation.PMEXMarketConnector"
+    enabled: true
+    display_name: "PMEX Proxy"

@@ -1,0 +1,12 @@
+pmex:
+  market_id: "commodity:pmex"
+  exchange: "PMEX"
+  provider: "yahoo_finance"
+  provider_market: "Yahoo"
+  target_market: "PMEX"
+  default_timeframe: "1d"
+  default_period: "6mo"
+  cache_enabled: true
+  cache_max_entries: 128
+  repository_enabled: true
+  symbol_source: "signal_universe"

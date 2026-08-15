@@ -32,6 +32,7 @@ from core.llm_analyzer import (
     AIAuthenticationError,
     AIConfigurationError,
     AIExecutionError,
+    AIRateLimitError,
     analyze,
     assert_ai_ready,
     print_startup_diagnostics,
@@ -45,6 +46,8 @@ from core.signal_workbook import (
     write_meta_sheet,
 )
 from legacy_config import MARKET, SIGNAL_ONLY
+from pmex.scanner import scan_pmex_market
+from psx.scanner import scan_psx_market
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -120,7 +123,7 @@ def get_symbols_and_fetcher(
         return symbols, lambda symbol: fetch_ohlcv_df(exchange, symbol), exchange.rateLimit / 1000
 
     if market == "pmex":
-        symbols = get_pmex_instruments()
+        symbols = list(symbols_override) if symbols_override is not None else get_pmex_instruments()
         print(f"Using configured PMEX instruments ({len(symbols)} instruments)...")
         print(f"  {', '.join(symbols)}\n")
         return symbols, fetch_pmex_ohlcv_df, 1
@@ -131,12 +134,71 @@ def get_symbols_and_fetcher(
     return symbols, fetch_psx_ohlcv_df, 1
 
 
+RSI_BUY_HARD = 35.0
+RSI_SELL_HARD = 65.0
+RSI_BUY_SOFT = 45.0
+RSI_SELL_SOFT = 55.0
+
+
+def _technical_fallback_signal(
+    symbol: str,
+    technicals: dict,
+    *,
+    llm_status: str = "rate_limited",
+) -> dict:
+    rsi = float(technicals["rsi"])
+    hist = float(technicals["macd_histogram"])
+    crossover = str(technicals.get("macd_crossover") or "none")
+
+    if rsi < RSI_BUY_HARD or crossover == "bullish" or (rsi < RSI_BUY_SOFT and hist > 0):
+        signal, confidence = "BUY", "medium"
+        why = (
+            f"BUY gate: rsi<{RSI_BUY_HARD}, bullish crossover, "
+            f"or (rsi<{RSI_BUY_SOFT} and hist>0)"
+        )
+    elif rsi > RSI_SELL_HARD or crossover == "bearish" or (rsi > RSI_SELL_SOFT and hist < 0):
+        signal, confidence = "SELL", "medium"
+        why = (
+            f"SELL gate: rsi>{RSI_SELL_HARD}, bearish crossover, "
+            f"or (rsi>{RSI_SELL_SOFT} and hist<0)"
+        )
+    else:
+        signal, confidence = "HOLD", "low"
+        why = "No directional RSI/MACD gate fired (neutral/conflict)"
+
+    return {
+        "symbol": symbol,
+        "signal": signal,
+        "confidence": confidence,
+        "reasoning": (
+            f"Technical-rule fallback for {symbol}: RSI={rsi}, "
+            f"MACD_hist={hist}, crossover={crossover}. {why}."
+        ),
+        "fomo_fear_note": (
+            "AI/model analysis temporarily unavailable after bounded HTTP 429 retries; "
+            "technical-rule fallback used."
+        ),
+        "invalidation": "RSI cross back through 50 or MACD histogram flip.",
+        "provider": "technical_rules",
+        "model": "rsi_macd_fallback_v2",
+        "signal_source": "technical_rules",
+        "llm_status": llm_status,
+        "llm_used": False,
+    }
+
+
 def scan_market(
     market: str,
     *,
     symbols: Sequence[str] | None = None,
 ) -> pd.DataFrame:
     print(f"\n=== Scanning {market.upper()} ===")
+    if market == "psx":
+        return scan_psx_market(symbols=symbols)
+    if market == "pmex":
+        resolved_symbols = list(get_symbols_and_fetcher(market, symbols_override=symbols)[0])
+        return scan_pmex_market(symbols=resolved_symbols)
+
     sentiment_note = get_market_context(market)
     symbols, fetch_ohlcv, sleep_seconds = get_symbols_and_fetcher(
         market,
@@ -159,9 +221,19 @@ def scan_market(
             print(f"  -> {signal['signal']} (confidence: {signal['confidence']})")
             time.sleep(sleep_seconds)
 
-        except AIAuthenticationError, AIConfigurationError:
-            # Fail closed on auth/config — do not continue with a partial poisoned run.
+        except (AIAuthenticationError, AIConfigurationError):
             raise
+        except AIRateLimitError as e:
+            fallback_signal = _technical_fallback_signal(symbol, technicals)
+            results.append(fallback_signal)
+            print(
+                "  -> "
+                f"{fallback_signal['signal']} "
+                f"(source={fallback_signal['signal_source']}, llm_status={fallback_signal['llm_status']})"
+            )
+            print(f"  AI temporarily unavailable for {symbol}: {e}")
+            time.sleep(sleep_seconds)
+            continue
         except AIExecutionError as e:
             print(f"  error analyzing {symbol}: {e}")
             continue

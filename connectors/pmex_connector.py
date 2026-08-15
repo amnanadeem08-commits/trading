@@ -1,80 +1,56 @@
-"""
-PMEX (Pakistan Mercantile Exchange) instrument loader for signal-only scans.
-
-Supported instruments come from ``config/signal_universe.yaml``
-(``signal_universe.pmex_instruments``). Live MT5 routing is not wired here;
-OHLCV uses public commodity futures proxies for indicator/LLM analysis only.
-"""
+"""Legacy PMEX compatibility wrapper backed by the modern proxy foundation."""
 
 from __future__ import annotations
 
 import pandas as pd
-import yfinance as yf
 
-from core.signal_universe import configured_pmex_instruments
-from models.common import ConfigurationError
-
-# Display/instrument id → Yahoo continuous futures proxy (signal-only).
-_PMEX_YAHOO_PROXIES: dict[str, str] = {
-    "GOLD": "GC=F",
-    "SILVER": "SI=F",
-    "CRUDE_OIL": "CL=F",
-    "BRENT": "BZ=F",
-    "NATURAL_GAS": "NG=F",
-    "COPPER": "HG=F",
-    "COTTON": "CT=F",
-}
-
-_PMEX_PERIOD = "6mo"
-_PMEX_INTERVAL = "1d"
+from connectors.pmex_foundation import (
+    PMEXHistoricalDataProvider,
+    get_pmex_instruments as _foundation_get_pmex_instruments,
+    load_pmex_foundation_settings,
+)
 
 
 def get_pmex_instruments() -> list[str]:
     """Return every supported PMEX instrument from configuration (no truncation)."""
-    instruments = configured_pmex_instruments()
-    unknown = [item for item in instruments if item not in _PMEX_YAHOO_PROXIES]
-    if unknown:
-        raise ConfigurationError(
-            "Unsupported PMEX instrument(s) in signal_universe.pmex_instruments: "
-            + ", ".join(unknown)
-        )
-    return list(instruments)
+    return _foundation_get_pmex_instruments()
 
 
 def yahoo_symbol_for_pmex(instrument: str) -> str:
     """Map a PMEX instrument id to its Yahoo proxy ticker."""
-    key = instrument.strip().upper().replace(" ", "_").replace("-", "_")
-    proxy = _PMEX_YAHOO_PROXIES.get(key)
-    if proxy is None:
-        raise ConfigurationError(f"No Yahoo proxy configured for PMEX instrument: {instrument!r}")
-    return proxy
+    return PMEXHistoricalDataProvider().build_instrument(instrument).provider_symbol
+
+
+def _bars_to_frame(bars) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "timestamp": [bar.timestamp for bar in bars],
+            "open": [bar.open for bar in bars],
+            "high": [bar.high for bar in bars],
+            "low": [bar.low for bar in bars],
+            "close": [bar.close for bar in bars],
+            "volume": [bar.volume for bar in bars],
+        }
+    )
 
 
 def fetch_pmex_ohlcv_df(
     instrument: str,
     *,
-    period: str = _PMEX_PERIOD,
-    interval: str = _PMEX_INTERVAL,
+    period: str | None = None,
+    interval: str | None = None,
 ) -> pd.DataFrame:
-    """Return OHLCV for a PMEX instrument via its commodity futures proxy."""
-    ticker = yahoo_symbol_for_pmex(instrument)
-    df = yf.download(ticker, period=period, interval=interval, progress=False, auto_adjust=False)
-    if df.empty:
-        return pd.DataFrame(columns=["timestamp", "open", "high", "low", "close", "volume"])
-
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-
-    df = df.reset_index()
-    date_col = "Date" if "Date" in df.columns else "Datetime"
-    df = df.rename(
-        columns={
-            date_col: "timestamp",
-            "Open": "open",
-            "High": "high",
-            "Low": "low",
-            "Close": "close",
-            "Volume": "volume",
-        }
+    """Return OHLCV for a PMEX instrument via the contract-aware proxy foundation."""
+    settings = load_pmex_foundation_settings()
+    provider = PMEXHistoricalDataProvider(
+        settings=settings.model_copy(
+            update={
+                "default_period": period or settings.default_period,
+                "default_timeframe": interval or settings.default_timeframe,
+            }
+        )
     )
-    return df[["timestamp", "open", "high", "low", "close", "volume"]].dropna()
+    result = provider.fetch_daily_history(instrument, timeframe=interval or settings.default_timeframe)
+    if not result.bars:
+        return pd.DataFrame(columns=["timestamp", "open", "high", "low", "close", "volume"])
+    return _bars_to_frame(result.bars)
