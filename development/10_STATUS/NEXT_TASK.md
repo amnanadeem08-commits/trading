@@ -1,6 +1,6 @@
 # Next Task
 
-**Last synced:** 2026-07-16
+**Last synced:** 2026-11-09
 **Authority:** Must stay in sync with `PROJECT_STATUS.md`, `CHANGELOG.md`, and `TASK_INDEX.md`.  
 **Mirror:** `development/10_STATUS/NEXT_TASK.md`.
 
@@ -8,19 +8,35 @@
 
 | Field | Value |
 |-------|--------|
-| Active coding task | **none** |
-| Current task | — |
-| Status | — |
-| Title | — |
-| Task document | — |
-| Phase | `phase_portfolio` (PORTFOLIO-001 complete) |
-| Allowed work | None until next task opened via TIOS |
-| Forbidden | PORTFOLIO-002+ without handoff; order placement; broker automation; futures; leverage; margin |
+| Active coding task | None (Platform Idle) |
+| Current task | None |
+| Status | idle |
+| Title | Platform Idle — Ready for Next Task |
+| Task document | None |
+| Phase | phase_strategy |
+| Allowed work | None without authorization |
+| Forbidden | live trading; broker automation; model retraining; online learning; dynamic strategy alteration; scheduler daemons; background polling loops; exchange write operations; modifying legacy scanner return schemas; modifying protected YAML configs |
 
 ## Recently Completed
 
 | ID | Title | Result |
 |----|-------|--------|
+| TASK-WTSE-008 | WTSE Live Candle Adapter Wire-Up & Multi-Strategy Forward Performance Attribution | Complete |
+| TASK-WTSE-007 | WTSE Decision Journaling, Audit Trail & Paper Performance Dashboard | Complete |
+| TASK-WTSE-006 | WTSE Paper Trading Adapter & Forward Execution Bridge | Complete |
+| TASK-WTSE-005 | WTSE Historical Backtesting Adapter & Multi-Factor Strategy Simulation | Complete |
+| TASK-WTSE-003 | WTSE API Endpoints & Dashboard Panel Integration | Complete |
+| TASK-WTSE-002 | ML Inference Wire-Up & Financial NLP Sentiment Provider | Complete |
+| TASK-VALIDATION-005 | Periodic/Batch Validation Automation | Complete |
+| TASK-WTSE-001 | Winning Trader Strategy Engine Foundation | Complete |
+| TASK-PAPER-014 | Storage Isolation, Multi-Process Consistency & Partial-Write Recovery | Complete |
+| TASK-PAPER-013 | Paper-Trading Cash & Equity Accounting Hardening | Complete |
+| TASK-PAPER-010 | Position Lifecycle & PnL Integrity Fix | Complete |
+| TASK-PAPER-008 | Production Paper-Trading Wire-Up | Complete |
+| TASK-VALIDATION-004 | Production Auto-Logging Wire-Up | Complete |
+| TASK-VALIDATION-003 | Durable Validation Storage and Read-Only Candle Adapter | Complete |
+| TASK-VALIDATION-002 | Signal Engine to Prediction Outcome Auto-Logging | Complete |
+| TASK-MAINT-001 | Safe Environment Restoration and Python 3.14 Alignment | Complete |
 | PORTFOLIO-001 | Binance Spot Portfolio Sync and Analysis | Complete |
 | STRATEGY-001 | Deterministic Rule-Based Strategy Builder Foundation | Complete |
 | VALIDATION-001 | Prediction Outcome Validation Foundation | Complete |
@@ -33,7 +49,7 @@
 
 | Priority | ID | Title |
 |----------|----|-------|
-| — | — | No task queued — open next sprint task via TIOS when ready |
+| 1 | TASK-WTSE-004 | Urdu-English Financial NLP Dataset & Local Embeddings (Deferred / Awaiting Data) |
 
 ## Sync Commands
 
@@ -41,5 +57,3 @@
 python scripts/sync_tios_status.py
 python scripts/validate_tios.py
 ```
-
-**Note:** Signal Engine V1.0 and the read-only portfolio analysis foundation are delivered. Broker automation remains disabled.

@@ -1,8 +1,9 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
+import logging
 import math
 from typing import Any, Sequence
 
@@ -18,7 +19,6 @@ from connectors.psx_foundation import PSXHistoricalDataProvider
 from connectors.psx_fundamentals import PSXFundamentalsProvider
 from core.signal_universe import configured_crypto_symbols, configured_psx_symbols
 from legacy_config import SIGNAL_ONLY, TIMEFRAME
-from main import scan_market
 from models.psx_compound import (
     PSXCompoundRequest,
     PSXCompoundScenarioBundle,
@@ -26,6 +26,7 @@ from models.psx_compound import (
     PSXContributionTiming,
     PSXShareMode,
 )
+from paper_trading.adapters.scanner_paper_adapter import auto_paper_trade_scanner_results
 from pmex.backtest import run_pmex_proxy_backtest
 from pmex.scanner import scan_pmex_market
 from portfolio_sync.contracts import PortfolioSyncDiagnostics, PortfolioWarningCode
@@ -40,6 +41,9 @@ from psx.compound import (
 )
 from psx.fundamentals import analyze_psx_fundamentals, scan_psx_fundamentals
 from psx.scanner import scan_psx_market
+from signal_engine.adapters.scanner_auto_logger import auto_log_scanner_results
+
+logger = logging.getLogger(__name__)
 
 _CONFIDENCE_MAP = {"high": 0.85, "medium": 0.65, "low": 0.4, "n/a": 0.0}
 _STATIC_STRATEGY = {
@@ -294,6 +298,8 @@ def _compute_binance_portfolio_snapshot() -> dict[str, Any]:
 
 
 def _scan_rows(symbols: Sequence[str] | None = None) -> list[dict[str, Any]]:
+    from main import scan_market
+
     try:
         frame = scan_market("crypto", symbols=symbols)
     except Exception as error:
@@ -547,6 +553,14 @@ def _compute_psx_scanner_payload(*, symbols: Sequence[str] | None = None) -> dic
         frame = scan_psx_market(symbols=symbols, provider=_SHARED_PSX_HISTORY_PROVIDER)
     except Exception as error:
         raise ProviderUnavailableError(f"PSX scanner is temporarily unavailable: {error}") from error
+    try:
+        auto_log_scanner_results(frame, default_market_id="psx")
+    except Exception as error:
+        logger.warning("PSX scanner auto-logging warning: %s", error)
+    try:
+        auto_paper_trade_scanner_results(frame, default_market_id="psx")
+    except Exception as error:
+        logger.warning("PSX scanner paper trading warning: %s", error)
     return {"generatedAt": utc_now_iso(), "results": [safe_json(row) for row in frame.to_dict(orient="records")]}
 
 
@@ -689,6 +703,14 @@ def _compute_pmex_scanner_payload(*, symbols: Sequence[str] | None = None) -> di
         frame = scan_pmex_market(symbols=symbols, provider=_SHARED_PMEX_PROVIDER)
     except Exception as error:
         raise ProviderUnavailableError(f"PMEX scanner is temporarily unavailable: {error}") from error
+    try:
+        auto_log_scanner_results(frame, default_market_id="pmex")
+    except Exception as error:
+        logger.warning("PMEX scanner auto-logging warning: %s", error)
+    try:
+        auto_paper_trade_scanner_results(frame, default_market_id="pmex")
+    except Exception as error:
+        logger.warning("PMEX scanner paper trading warning: %s", error)
     return {"generatedAt": utc_now_iso(), "results": [safe_json(row) for row in frame.to_dict(orient="records")]}
 
 
@@ -732,3 +754,328 @@ def get_pmex_backtest_payload(symbol: str, *, lookback_days: int = 365) -> Snaps
     except Exception as error:
         raise ProviderUnavailableError(f"PMEX proxy backtest is temporarily unavailable for {normalized}: {error}") from error
     return _direct_envelope(safe_json(result.model_dump(mode="python")))
+
+
+# ---------------------------------------------------------------------------
+# Winning Trader Strategy Engine (WTSE) Runtime Integration (TASK-WTSE-003)
+# ---------------------------------------------------------------------------
+
+_SHARED_WTSE_ENGINE: Any | None = None
+
+
+def get_shared_wtse_engine() -> Any:
+    global _SHARED_WTSE_ENGINE
+    if _SHARED_WTSE_ENGINE is None:
+        from winning_trader import (
+            ConcreteMLPredictionProvider,
+            ConcreteNLPSentimentProvider,
+            WinningTraderEngine,
+        )
+        from strategy_builder.examples import (
+            bollinger_mean_reversion_strategy,
+            ema_crossover_rsi_strategy,
+            macd_volume_confirmation_strategy,
+        )
+
+        ml = ConcreteMLPredictionProvider()
+        nlp = ConcreteNLPSentimentProvider()
+        strategies = [
+            ema_crossover_rsi_strategy(),
+            macd_volume_confirmation_strategy(),
+            bollinger_mean_reversion_strategy(),
+        ]
+        _SHARED_WTSE_ENGINE = WinningTraderEngine(
+            ml_provider=ml,
+            nlp_provider=nlp,
+        )
+        for s in strategies:
+            _SHARED_WTSE_ENGINE.register_strategy(
+                s,
+                regimes=["BULLISH", "BEARISH", "SIDEWAYS", "BREAKOUT", "HIGH_VOLATILITY"],
+            )
+    return _SHARED_WTSE_ENGINE
+
+
+def get_wtse_status_payload() -> SnapshotEnvelope:
+    engine = get_shared_wtse_engine()
+    payload = {
+        "status": "ready",
+        "engine": "WinningTraderEngine",
+        "version": "1.0.0",
+        "registered_strategies_count": len(engine.strategies),
+        "ml_provider_status": engine.ml_provider.status.value,
+        "nlp_provider_status": engine.nlp_provider.status.value,
+        "default_risk_limits": {
+            "default_risk_pct": engine.risk_engine.default_risk_pct,
+            "max_portfolio_risk_pct": engine.risk_engine.max_portfolio_risk_pct,
+            "min_reward_to_risk": engine.risk_engine.min_reward_to_risk,
+            "max_exposure_per_asset_pct": engine.risk_engine.max_exposure_per_asset_pct,
+        },
+    }
+    return _direct_envelope(payload)
+
+
+def get_wtse_strategies_payload() -> SnapshotEnvelope:
+    engine = get_shared_wtse_engine()
+    strats = []
+    for s in engine.strategies:
+        strats.append({
+            "strategy_id": s.strategy_id,
+            "name": s.name,
+            "version": s.version,
+            "market": s.market,
+            "supported_timeframes": list(s.supported_timeframes),
+            "regime_tags": list(s.tags),
+        })
+    payload = {
+        "generatedAt": datetime.now(UTC).isoformat(),
+        "count": len(strats),
+        "strategies": strats,
+    }
+    return _direct_envelope(payload)
+
+
+def resolve_wtse_candles(
+    symbol: str,
+    market: str,
+    timeframe: str = "1h",
+    limit: int = 100,
+    as_of: datetime | None = None,
+) -> tuple[Any, ...]:
+    """Resolve validated, chronological UTC candles using ConnectorCandleAdapter.
+
+    Fails closed on PMEX, missing fetchers, or network failures.
+    Leverages SnapshotCache with a short TTL to prevent redundant requests.
+    """
+    clean_sym = symbol.strip()
+    clean_mkt = market.strip().lower()
+
+    if clean_mkt == "pmex":
+        return ()
+
+    def _fetch_candles() -> tuple[Any, ...]:
+        from market_data.adapters.connector_candle_adapter import dataframe_to_candles
+
+        if clean_mkt in {"binance_spot", "crypto", "binance"}:
+            try:
+                from connectors.binance_connector import fetch_ohlcv_df, get_exchange
+                exchange = get_exchange()
+                df = fetch_ohlcv_df(exchange, symbol=clean_sym, timeframe=timeframe, limit=limit)
+                return dataframe_to_candles(df, symbol_id=clean_sym, dataset_id=clean_mkt)
+            except Exception as exc:
+                logger.warning("Binance candle fetch failed for %s: %s", clean_sym, exc)
+                return ()
+
+        if clean_mkt in {"psx", "psx_regular", "psx_future"}:
+            try:
+                from connectors.psx_connector import fetch_psx_ohlcv_df
+                df = fetch_psx_ohlcv_df(symbol=clean_sym)
+                return dataframe_to_candles(df, symbol_id=clean_sym, dataset_id=clean_mkt)
+            except Exception as exc:
+                logger.warning("PSX candle fetch failed for %s: %s", clean_sym, exc)
+                return ()
+
+        return ()
+
+    cache_key = _cache_key("wtse_candles", clean_mkt, clean_sym, timeframe, limit)
+    try:
+        envelope = _SNAPSHOT_CACHE.get(
+            cache_key,
+            policy=SnapshotPolicy(ttl_seconds=60.0, refresh_interval_seconds=None),
+            compute=_fetch_candles,
+        )
+        candles = envelope.payload if isinstance(envelope.payload, tuple) else tuple(envelope.payload or ())
+    except Exception:
+        candles = _fetch_candles()
+
+    if as_of is not None and candles:
+        from market_data.adapters.connector_candle_adapter import filter_candles_window
+        candles = filter_candles_window(candles, as_of=as_of)
+
+    return candles
+
+
+def get_wtse_analyze_payload(request_data: dict[str, Any]) -> SnapshotEnvelope:
+    from market_data.models.candle import Candle
+    from models.decision import DecisionState
+    from winning_trader.contracts.decision import WTSEDecision
+    from winning_trader.regime.regime_state import MarketRegime
+
+    engine = get_shared_wtse_engine()
+    symbol = str(request_data.get("symbol", "")).strip()
+    if not symbol:
+        raise ResourceNotFoundError("Symbol must not be empty")
+
+    market = str(request_data.get("market", "binance_spot"))
+    timeframe = str(request_data.get("timeframe", "1h"))
+    capital = float(request_data.get("available_capital", 100_000.0))
+    raw_headlines = request_data.get("headlines")
+    headlines = [str(h) for h in raw_headlines] if raw_headlines else None
+
+    # Optional as_of
+    as_of: datetime | None = None
+    raw_as_of = request_data.get("as_of")
+    if raw_as_of and isinstance(raw_as_of, str):
+        as_of = datetime.fromisoformat(raw_as_of.replace("Z", "+00:00"))
+
+    # Parse optional candles or auto-resolve
+    raw_candles = request_data.get("candles")
+    candles: Sequence[Any] = ()
+    if raw_candles and isinstance(raw_candles, list):
+        parsed = []
+        for i, c in enumerate(raw_candles):
+            if isinstance(c, dict):
+                ts = c.get("timestamp")
+                if isinstance(ts, str):
+                    ts_dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                elif isinstance(ts, datetime):
+                    ts_dt = ts
+                else:
+                    ts_dt = datetime.now(UTC)
+                parsed.append(
+                    Candle(
+                        record_id=f"{market}:{symbol}:{ts_dt.strftime('%Y%m%dT%H%M%SZ')}:{i}",
+                        dataset_id=market,
+                        symbol_id=symbol,
+                        timestamp=ts_dt,
+                        open=float(c.get("open", 100.0)),
+                        high=float(c.get("high", 100.0)),
+                        low=float(c.get("low", 100.0)),
+                        close=float(c.get("close", 100.0)),
+                        volume=float(c.get("volume", 1000.0)),
+                        sequence=i,
+                    )
+                )
+        if parsed:
+            candles = parsed
+    else:
+        # Auto-resolve using ConnectorCandleAdapter / connectors
+        candles = resolve_wtse_candles(
+            symbol=symbol,
+            market=market,
+            timeframe=timeframe,
+            limit=100,
+            as_of=as_of,
+        )
+
+    # Market fail-closed gate
+    if market.strip().lower() == "pmex":
+        reason_msg = "PMEX market data and execution are unsupported (fail-closed)."
+        decision = WTSEDecision(
+            symbol=symbol,
+            market=market,
+            regime=MarketRegime.UNCERTAIN,
+            decision_state=DecisionState.WAIT,
+            explanation=reason_msg,
+            data_quality_ok=False,
+            confidence=0.0,
+            rejection_reasons=("pmex_unsupported", reason_msg),
+        )
+    # Minimum 20-candle requirement
+    elif len(candles) < 20:
+        reason_msg = f"insufficient_candles: got {len(candles)}, minimum 20 required"
+        decision = WTSEDecision(
+            symbol=symbol,
+            market=market,
+            regime=MarketRegime.UNCERTAIN,
+            decision_state=DecisionState.WAIT,
+            explanation=reason_msg,
+            data_quality_ok=False,
+            confidence=0.0,
+            rejection_reasons=("insufficient_candles", reason_msg),
+        )
+    # Stale data protection
+    elif request_data.get("stale_threshold_seconds") is not None and candles:
+        stale_sec = float(request_data["stale_threshold_seconds"])
+        eval_time = as_of or datetime.now(UTC)
+        latest_candle_time = candles[-1].timestamp
+        if latest_candle_time.tzinfo is None:
+            latest_candle_time = latest_candle_time.replace(tzinfo=UTC)
+        eval_time_tz = eval_time if eval_time.tzinfo is not None else eval_time.replace(tzinfo=UTC)
+        delta_sec = (eval_time_tz - latest_candle_time).total_seconds()
+        if delta_sec > stale_sec:
+            stale_msg = f"stale_candle_data: latest candle {latest_candle_time.isoformat()} exceeds stale threshold {stale_sec}s relative to as_of {eval_time_tz.isoformat()}"
+            decision = WTSEDecision(
+                symbol=symbol,
+                market=market,
+                regime=MarketRegime.UNCERTAIN,
+                decision_state=DecisionState.WAIT,
+                explanation=stale_msg,
+                data_quality_ok=False,
+                confidence=0.0,
+                rejection_reasons=("stale_candle_data", stale_msg),
+            )
+        else:
+            decision = engine.analyze(
+                symbol=symbol,
+                market=market,
+                candles=candles,
+                timeframe=timeframe,
+                headlines=headlines,
+                as_of=as_of,
+                available_capital=capital,
+            )
+    else:
+        decision = engine.analyze(
+            symbol=symbol,
+            market=market,
+            candles=candles,
+            timeframe=timeframe,
+            headlines=headlines,
+            as_of=as_of,
+            available_capital=capital,
+        )
+
+    ranked_candidates = []
+    for rc in decision.ranked_candidates:
+        ranked_candidates.append({
+            "rank": rc.rank,
+            "strategy_id": rc.strategy_id,
+            "strategy_name": rc.strategy_name,
+            "composite_score": round(rc.composite_score, 4),
+            "components": {k: round(v, 4) for k, v in getattr(rc, "component_scores", {}).items()},
+            "outcome": str(getattr(rc, "outcome", rc.metadata.get("outcome", "UNKNOWN"))),
+            "is_approved": rc.is_approved,
+            "rejection_reason": rc.rejection_reason,
+        })
+
+    paper_trade_requested = bool(request_data.get("paper_trade", False))
+    paper_trade_payload: dict[str, Any] | None = None
+    if paper_trade_requested:
+        from winning_trader.adapters.paper_trading import auto_paper_trade_wtse_decision
+
+        auto_log_val = bool(request_data.get("auto_log_predictions", False))
+        pt_res = auto_paper_trade_wtse_decision(
+            decision,
+            enabled=True,
+            auto_log_predictions=auto_log_val,
+        )
+        paper_trade_payload = pt_res.to_dict()
+
+    payload = {
+        "decision_id": decision.decision_id,
+        "symbol": decision.symbol,
+        "market": decision.market,
+        "timestamp": decision.timestamp.isoformat(),
+        "regime": decision.regime.value,
+        "decision_state": decision.decision_state.value,
+        "strategy_id": decision.strategy_id,
+        "strategy_name": decision.strategy_name,
+        "entry_price": decision.entry_reference,
+        "stop_loss_reference": decision.stop_loss_reference,
+        "take_profit_reference": decision.take_profit_reference,
+        "reward_to_risk": decision.reward_to_risk,
+        "position_size": decision.position_size,
+        "confidence": round(decision.confidence, 4),
+        "risk_verdict": decision.risk_verdict,
+        "rejection_reasons": list(decision.rejection_reasons),
+        "ml_status": decision.ml_status.value,
+        "nlp_status": decision.nlp_status.value,
+        "explanation": decision.explanation,
+        "data_quality_ok": decision.data_quality_ok,
+        "ranked_candidates": ranked_candidates,
+        "metadata": decision.metadata,
+        "paper_trade": paper_trade_payload,
+    }
+    return _direct_envelope(payload)
+
