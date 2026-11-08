@@ -8,19 +8,20 @@
 
 | Field | Value |
 |-------|--------|
-| Active coding task | None (Platform Idle) |
-| Current task | None |
+| Active coding task | none |
+| Current task | none |
 | Status | idle |
-| Title | Platform Idle — Ready for Next Task |
-| Task document | None |
-| Phase | phase_strategy |
-| Allowed work | None without authorization |
+| Title | none |
+| Task document | none |
+| Phase | none |
+| Allowed work | none |
 | Forbidden | live trading; broker automation; model retraining; online learning; dynamic strategy alteration; scheduler daemons; background polling loops; exchange write operations; modifying legacy scanner return schemas; modifying protected YAML configs |
 
 ## Recently Completed
 
 | ID | Title | Result |
 |----|-------|--------|
+| TASK-WTSE-009 | WTSE Controlled Forward Paper-Trading Execution & Prediction Scorecard Tracking | Complete |
 | TASK-WTSE-008 | WTSE Live Candle Adapter Wire-Up & Multi-Strategy Forward Performance Attribution | Complete |
 | TASK-WTSE-007 | WTSE Decision Journaling, Audit Trail & Paper Performance Dashboard | Complete |
 | TASK-WTSE-006 | WTSE Paper Trading Adapter & Forward Execution Bridge | Complete |

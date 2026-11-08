@@ -10,11 +10,11 @@
 | Product | Khaldun Trade |
 | Current version (platform baseline) | Foundation + Phase 2 ML + Signal Engine V1.0 + Paper Trading V1.2 + Backtesting V1 + Prediction Validation foundation |
 | Product version target | V1.6 Winning Trader Strategy Engine foundation |
-| Current sprint | Sprint-013 — WTSE Candle Feed Integration & Strategy Performance Attribution |
-| Current task | TASK-WTSE-008 |
-| Task status | in_progress |
-| Previous task | TASK-WTSE-007 (**complete**) |
-| Current milestone | WTSE Live Candle Adapter Wire-Up & Multi-Strategy Forward Performance Attribution (TASK-WTSE-008) |
+| Current sprint | Sprint-014 — WTSE Forward Paper-Trading Campaign & Empirical Scorecard Validation |
+| Current task | none |
+| Task status | idle |
+| Previous task | TASK-WTSE-009 (**complete**) |
+| Current milestone | WTSE Controlled Forward Paper-Trading Execution & Prediction Scorecard Tracking (TASK-WTSE-009 complete) |
 | Coverage gate | ≥ 88% |
 | Broker automation | Disabled |
 | Signal Engine | V1.0 path **accepted** |

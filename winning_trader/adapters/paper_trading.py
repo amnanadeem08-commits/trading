@@ -507,7 +507,13 @@ def auto_paper_trade_wtse_decision(
     prediction_logged = False
     if auto_log_predictions:
         try:
-            val_store = prediction_store or FilePredictionValidationStore()
+            if prediction_store is not None:
+                val_store = prediction_store
+            else:
+                v_base_dir = Path(
+                    os.getenv("PREDICTION_VALIDATION_STORAGE_DIR", "data/prediction_validation")
+                ).resolve()
+                val_store = FilePredictionValidationStore(base_dir=v_base_dir)
             preds = bridge_signal_to_predictions(signal, horizons=prediction_horizons)
             for p in preds:
                 val_store.record_prediction(p)

@@ -4,13 +4,19 @@
 
 | ID | Title | Status |
 |----|-------|--------|
-| TASK-WTSE-008 | WTSE Live Candle Adapter Wire-Up & Multi-Strategy Forward Performance Attribution | in_progress |
+| none | none | idle |
 
-## Sprint-013 — WTSE Candle Feed Integration & Strategy Performance Attribution [ACTIVE]
+## Sprint-014 — WTSE Forward Paper-Trading Campaign & Empirical Scorecard Validation [COMPLETE]
 
 | ID | Task | Status |
 |----|------|--------|
-| TASK-WTSE-008 | WTSE Live Candle Adapter Wire-Up & Multi-Strategy Forward Performance Attribution | in_progress |
+| TASK-WTSE-009 | WTSE Controlled Forward Paper-Trading Execution & Prediction Scorecard Tracking | Complete |
+
+## Sprint-013 — WTSE Candle Feed Integration & Strategy Performance Attribution [COMPLETE]
+
+| ID | Task | Status |
+|----|------|--------|
+| TASK-WTSE-008 | WTSE Live Candle Adapter Wire-Up & Multi-Strategy Forward Performance Attribution | Complete |
 
 ## Sprint-012 — WTSE Decision Journaling, Audit Trail & Paper Performance Dashboard [COMPLETE]
 
