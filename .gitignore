@@ -50,3 +50,5 @@ signals_*.csv
 .codex/
 .codex*.log
 %temp%/
+/data/validation/.store.lock
+/backups/

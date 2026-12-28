@@ -428,7 +428,7 @@ class TestWTSEEnginePhaseEIntegration:
         )
 
         # Must succeed and not fail closed due to market incompatibility
-        assert decision.market == "crypto"
+        assert decision.market == CANONICAL_MARKET_CRYPTO_BINANCE
         assert is_market_compatible(decision.market, CANONICAL_MARKET_CRYPTO_BINANCE)
         assert decision.data_quality_ok
         assert decision.regime != MarketRegime.UNCERTAIN

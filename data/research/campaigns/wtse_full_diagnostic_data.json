@@ -1,0 +1,228 @@
+{
+  "BTC/USDT": {
+    "symbol": "BTC/USDT",
+    "candles_total": 2160,
+    "manifest_market_id": "crypto",
+    "start_time": "2026-07-26T10:00:00+00:00",
+    "end_time": "2026-10-24T09:00:00+00:00",
+    "post_warmup_bars": 2125,
+    "strategies": {
+      "EMA Crossover with RSI Confirmation": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 103,
+          "raw_sell_matches": 110,
+          "raw_hold_matches": 1912
+        }
+      },
+      "MACD with Volume Confirmation": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 161,
+          "raw_sell_matches": 166,
+          "raw_hold_matches": 1798
+        }
+      },
+      "Bollinger Mean Reversion": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        }
+      },
+      "Bearish Reversal Dip-Buyer (binance_spot)": {
+        "strategy_declared_market": "binance_spot",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 10,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2115
+        }
+      },
+      "Bearish Reversal Dip-Buyer (crypto:binance)": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 10,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2115
+        }
+      }
+    },
+    "wtse_campaign_market_crypto": {
+      "decision_states": {
+        "WAIT": 678,
+        "HOLD": 1447
+      },
+      "rejection_reasons": {}
+    },
+    "wtse_probe_market_binance": {
+      "decision_states": {
+        "WAIT": 683,
+        "HOLD": 1442
+      },
+      "rejection_reasons": {
+        "Strategy failed risk management assessment": 5
+      },
+      "directional_candidates_created": 98,
+      "risk_rejections_count": 98
+    }
+  },
+  "ETH/USDT": {
+    "symbol": "ETH/USDT",
+    "candles_total": 2160,
+    "manifest_market_id": "crypto",
+    "start_time": "2026-07-26T10:00:00+00:00",
+    "end_time": "2026-10-24T09:00:00+00:00",
+    "post_warmup_bars": 2125,
+    "strategies": {
+      "EMA Crossover with RSI Confirmation": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 104,
+          "raw_sell_matches": 101,
+          "raw_hold_matches": 1920
+        }
+      },
+      "MACD with Volume Confirmation": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 137,
+          "raw_sell_matches": 142,
+          "raw_hold_matches": 1846
+        }
+      },
+      "Bollinger Mean Reversion": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        }
+      },
+      "Bearish Reversal Dip-Buyer (binance_spot)": {
+        "strategy_declared_market": "binance_spot",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 16,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2109
+        }
+      },
+      "Bearish Reversal Dip-Buyer (crypto:binance)": {
+        "strategy_declared_market": "crypto:binance",
+        "market_crypto": {
+          "valid_evaluations": 0,
+          "invalid_evaluations": 2125,
+          "raw_buy_matches": 0,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2125
+        },
+        "market_native": {
+          "valid_evaluations": 2125,
+          "invalid_evaluations": 0,
+          "raw_buy_matches": 16,
+          "raw_sell_matches": 0,
+          "raw_hold_matches": 2109
+        }
+      }
+    },
+    "wtse_campaign_market_crypto": {
+      "decision_states": {
+        "WAIT": 707,
+        "HOLD": 1418
+      },
+      "rejection_reasons": {}
+    },
+    "wtse_probe_market_binance": {
+      "decision_states": {
+        "WAIT": 710,
+        "HOLD": 1415
+      },
+      "rejection_reasons": {
+        "Strategy failed risk management assessment": 3
+      },
+      "directional_candidates_created": 98,
+      "risk_rejections_count": 98
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "diagnostic_id": "wtse-diag-zero-trade-20261114",
+  "task_id": "TASK-WTSE-022",
+  "audit_phase": "Phase D",
+  "executed_at_utc": "2026-11-14T04:43:00Z",
+  "safety_invariants": {
+    "live_trading_enabled": false,
+    "paper_trading_enabled": false,
+    "signal_only": true
+  },
+  "datasets_inspected": [
+    {
+      "symbol_id": "BTC/USDT",
+      "path": "data/research/crypto/BTC_USDT_1h",
+      "candles_count": 2160,
+      "manifest_market_id": "crypto",
+      "sha256": "d37766994c8fb637137e1191cd47449be699ae50797f8a11c75663e263145f0e"
+    },
+    {
+      "symbol_id": "ETH/USDT",
+      "path": "data/research/crypto/ETH_USDT_1h",
+      "candles_count": 2160,
+      "manifest_market_id": "crypto",
+      "sha256": "6a8e899dbbee97f9a5de2caecad3d83f35597cfbafa553e50341e08df811d30a"
+    }
+  ],
+  "root_causes": [
+    {
+      "id": "RC-1",
+      "title": "Market Identifier Mismatch",
+      "classification": "Confirmed Implementation Defect",
+      "source_file": "strategy_builder/evaluation/evaluator.py",
+      "source_line": 185,
+      "details": "Manifest market_id 'crypto' does not match strategy.market ('crypto:binance' or 'binance_spot'), causing StrategyEvaluator to raise StrategyValidationError and fail closed to HOLD with valid=False on 100% of candles."
+    },
+    {
+      "id": "RC-2",
+      "title": "Risk Engine Exposure Limit Clash with Fixed-Risk Sizing",
+      "classification": "Configuration / Design Restriction",
+      "source_file": "winning_trader/risk/wtse_risk_engine.py",
+      "source_line": 190,
+      "details": "A 1.0% portfolio risk with 2.0% stop-loss calculates a 50.0% capital allocation ($50,000 on $100,000), which strictly exceeds max_exposure_per_asset_pct (20.0%), causing 100% of directional candidates to be rejected by risk management."
+    },
+    {
+      "id": "RC-3",
+      "title": "Bollinger Mean Reversion Mathematical Infeasibility",
+      "classification": "Design Restriction / Parameter Defect",
+      "source_file": "strategy_builder/examples.py",
+      "source_line": 147,
+      "details": "Configured with period=5 and standard_deviations=2.0. By Samuelson's Inequality, sample deviation for N=5 is bounded by (N-1)/sqrt(N) = 1.789 std devs, making close < bb_lower mathematically impossible on real data."
+    }
+  ],
+  "quantitative_counts": {
+    "campaign_execution_actual": {
+      "BTC_USDT": {
+        "bars_evaluated": 2125,
+        "valid_strategy_evaluations": 0,
+        "raw_rule_matches": 0,
+        "candidate_signals": 0,
+        "valid_signals_emitted": 0,
+        "trades_executed": 0
+      },
+      "ETH_USDT": {
+        "bars_evaluated": 2125,
+        "valid_strategy_evaluations": 0,
+        "raw_rule_matches": 0,
+        "candidate_signals": 0,
+        "valid_signals_emitted": 0,
+        "trades_executed": 0
+      }
+    },
+    "counterfactual_probe_matched_market": {
+      "BTC_USDT": {
+        "ema_crossover_rsi_raw_buys": 103,
+        "macd_volume_raw_buys": 161,
+        "bearish_dip_buyer_raw_buys": 10,
+        "bollinger_reversion_raw_buys": 0,
+        "ema_in_bullish_breakout_regime": 12,
+        "macd_in_bullish_breakout_regime": 38,
+        "dip_buyer_in_bearish_regime": 10,
+        "risk_gate_rejected_pct": 100.0
+      },
+      "ETH_USDT": {
+        "ema_crossover_rsi_raw_buys": 104,
+        "macd_volume_raw_buys": 137,
+        "bearish_dip_buyer_raw_buys": 16,
+        "bollinger_reversion_raw_buys": 0,
+        "ema_in_bullish_breakout_regime": 14,
+        "macd_in_bullish_breakout_regime": 32,
+        "dip_buyer_in_bearish_regime": 16,
+        "risk_gate_rejected_pct": 100.0
+      }
+    }
+  }
+}

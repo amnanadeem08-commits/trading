@@ -13,6 +13,7 @@ from dashboard import (
     PAGE_PORTFOLIO,
     PAGE_RISK,
     PAGE_SCREENER,
+    PAGE_WTSE,
     PAGES,
     configured_portfolio_diagnostics,
     latest_workbook,
@@ -26,14 +27,22 @@ from dashboard import (
 
 
 def test_navigation_constants_and_pages() -> None:
-    """Verify that all five required workspaces are defined and distinct."""
+    """Verify that all six required workspaces are defined and distinct."""
     assert PAGE_SCREENER == "Market Screener"
     assert PAGE_PORTFOLIO == "Portfolio"
     assert PAGE_BACKTESTER == "Strategy Backtester"
     assert PAGE_JOURNAL == "Trade Journal"
     assert PAGE_RISK == "Volatility & Risk Intelligence"
-    assert PAGES == (PAGE_SCREENER, PAGE_PORTFOLIO, PAGE_BACKTESTER, PAGE_JOURNAL, PAGE_RISK)
-    assert len(set(PAGES)) == 5
+    assert PAGE_WTSE == "Winning Trader Engine"
+    assert PAGES == (
+        PAGE_SCREENER,
+        PAGE_PORTFOLIO,
+        PAGE_BACKTESTER,
+        PAGE_JOURNAL,
+        PAGE_RISK,
+        PAGE_WTSE,
+    )
+    assert len(set(PAGES)) == 6
 
 
 def test_no_fatal_st_stop_in_dashboard_source() -> None:

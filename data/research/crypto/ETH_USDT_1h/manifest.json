@@ -1,0 +1,21 @@
+{
+  "dataset_id": "crypto:ETH/USDT:1h",
+  "symbol_id": "ETH/USDT",
+  "market_id": "crypto",
+  "timeframe": "1h",
+  "expected_interval_seconds": 3600.0,
+  "start_time": "2026-07-26T10:00:00Z",
+  "end_time": "2026-10-24T09:00:00Z",
+  "record_count": 2160,
+  "expected_record_count": 2160,
+  "completeness_ratio": 1.0,
+  "is_complete": true,
+  "gaps": [],
+  "checksum": "6a8e899dbbee97f9a5de2caecad3d83f35597cfbafa553e50341e08df811d30a",
+  "source_provider": "binance_public_spot",
+  "ingested_at": "2026-10-24T10:04:42.977252Z",
+  "metadata": {
+    "download_time_utc": "2026-10-24T10:04:40.865274+00:00",
+    "requested_days": "90"
+  }
+}

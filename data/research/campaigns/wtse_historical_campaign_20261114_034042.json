@@ -1,0 +1,598 @@
+{
+  "campaign_id": "wtse-camp-7b8f28aa26",
+  "timestamp_utc": "2026-11-14T03:40:42.143989+00:00",
+  "datasets_analyzed": [
+    "BTC/USDT",
+    "ETH/USDT"
+  ],
+  "asset_results": [
+    {
+      "symbol_id": "BTC/USDT",
+      "market_id": "crypto",
+      "timeframe": "1h",
+      "dataset_manifest": {
+        "dataset_id": "crypto:BTC/USDT:1h",
+        "symbol_id": "BTC/USDT",
+        "market_id": "crypto",
+        "timeframe": "1h",
+        "candle_count": 100,
+        "checksum": "d37766994c8fb637137e1191cd47449be699ae50797f8a11c75663e263145f0e",
+        "is_verified": true,
+        "start_time": "2026-07-26T10:00:00+00:00",
+        "end_time": "2026-07-30T13:00:00+00:00"
+      },
+      "backtest_report": {
+        "run_id": "btrun-02bb9ea1d74abf06",
+        "symbol_id": "BTC/USDT",
+        "market_id": "crypto",
+        "timeframe": "1h",
+        "total_candles": 100,
+        "summary": {
+          "total_trades": 0,
+          "rejected_trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "breakeven_trades": 0,
+          "win_rate": null,
+          "gross_pnl": 0.0,
+          "net_pnl": 0.0,
+          "total_fees": 0.0,
+          "average_return_pct": null,
+          "profit_factor": null,
+          "max_drawdown": 0.0,
+          "average_risk_reward": null,
+          "candles_processed": 100,
+          "final_equity": 100000.0
+        },
+        "regime_occupancy": [
+          {
+            "regime": "BEARISH",
+            "bars_count": 8,
+            "percentage": 12.12
+          },
+          {
+            "regime": "BREAKOUT",
+            "bars_count": 1,
+            "percentage": 1.52
+          },
+          {
+            "regime": "SIDEWAYS",
+            "bars_count": 26,
+            "percentage": 39.39
+          },
+          {
+            "regime": "UNCERTAIN",
+            "bars_count": 31,
+            "percentage": 46.97
+          }
+        ],
+        "strategy_selections": [],
+        "factor_attribution": {
+          "winning_trades_count": 0,
+          "losing_trades_count": 0,
+          "avg_composite_score_wins": 0.0,
+          "avg_composite_score_losses": 0.0,
+          "avg_components_wins": {},
+          "avg_components_losses": {}
+        },
+        "benchmark_comparisons": [
+          {
+            "strategy_name": "WinningTraderEngine (Multi-Factor)",
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "max_drawdown_pct": 0.0,
+            "profit_factor": null
+          },
+          {
+            "strategy_name": "Buy and Hold Benchmark",
+            "total_trades": 1,
+            "winning_trades": 1,
+            "losing_trades": 0,
+            "win_rate_pct": 100.0,
+            "net_pnl": 383.3,
+            "max_drawdown_pct": 3.61,
+            "profit_factor": null
+          },
+          {
+            "strategy_name": "EMA Crossover with RSI Confirmation",
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "max_drawdown_pct": 0.0,
+            "profit_factor": null
+          },
+          {
+            "strategy_name": "MACD with Volume Confirmation",
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "max_drawdown_pct": 0.0,
+            "profit_factor": null
+          }
+        ],
+        "regime_performance": [
+          {
+            "regime": "BEARISH",
+            "bars_count": 8,
+            "occupancy_pct": 12.12,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "BREAKOUT",
+            "bars_count": 1,
+            "occupancy_pct": 1.52,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "BULLISH",
+            "bars_count": 0,
+            "occupancy_pct": 0.0,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "SIDEWAYS",
+            "bars_count": 26,
+            "occupancy_pct": 39.39,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "UNCERTAIN",
+            "bars_count": 31,
+            "occupancy_pct": 46.97,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          }
+        ],
+        "trades": [],
+        "metadata": {
+          "decisions_count": 66,
+          "fill_timing": "next_bar_open",
+          "initial_cash": 100000.0,
+          "spread_bps": 5.0,
+          "slippage_bps": 5.0,
+          "commission_bps": 10.0
+        }
+      },
+      "regime_partition": [
+        {
+          "regime": "BEARISH",
+          "bars_count": 8,
+          "occupancy_pct": 12.12,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "BREAKOUT",
+          "bars_count": 1,
+          "occupancy_pct": 1.52,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "BULLISH",
+          "bars_count": 0,
+          "occupancy_pct": 0.0,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "SIDEWAYS",
+          "bars_count": 26,
+          "occupancy_pct": 39.39,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "UNCERTAIN",
+          "bars_count": 31,
+          "occupancy_pct": 46.97,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        }
+      ],
+      "strategy_attribution": [],
+      "benchmark_comparisons": [
+        {
+          "strategy_name": "WinningTraderEngine (Multi-Factor)",
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        {
+          "strategy_name": "Buy and Hold Benchmark",
+          "total_trades": 1,
+          "winning_trades": 1,
+          "losing_trades": 0,
+          "win_rate_pct": 100.0,
+          "net_pnl": 383.3,
+          "max_drawdown_pct": 3.61,
+          "profit_factor": null
+        },
+        {
+          "strategy_name": "EMA Crossover with RSI Confirmation",
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        {
+          "strategy_name": "MACD with Volume Confirmation",
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null
+        }
+      ]
+    },
+    {
+      "symbol_id": "ETH/USDT",
+      "market_id": "crypto",
+      "timeframe": "1h",
+      "dataset_manifest": {
+        "dataset_id": "crypto:ETH/USDT:1h",
+        "symbol_id": "ETH/USDT",
+        "market_id": "crypto",
+        "timeframe": "1h",
+        "candle_count": 100,
+        "checksum": "6a8e899dbbee97f9a5de2caecad3d83f35597cfbafa553e50341e08df811d30a",
+        "is_verified": true,
+        "start_time": "2026-07-26T10:00:00+00:00",
+        "end_time": "2026-07-30T13:00:00+00:00"
+      },
+      "backtest_report": {
+        "run_id": "btrun-287a76ac0871bad1",
+        "symbol_id": "ETH/USDT",
+        "market_id": "crypto",
+        "timeframe": "1h",
+        "total_candles": 100,
+        "summary": {
+          "total_trades": 0,
+          "rejected_trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "breakeven_trades": 0,
+          "win_rate": null,
+          "gross_pnl": 0.0,
+          "net_pnl": 0.0,
+          "total_fees": 0.0,
+          "average_return_pct": null,
+          "profit_factor": null,
+          "max_drawdown": 0.0,
+          "average_risk_reward": null,
+          "candles_processed": 100,
+          "final_equity": 100000.0
+        },
+        "regime_occupancy": [
+          {
+            "regime": "BEARISH",
+            "bars_count": 4,
+            "percentage": 6.06
+          },
+          {
+            "regime": "SIDEWAYS",
+            "bars_count": 31,
+            "percentage": 46.97
+          },
+          {
+            "regime": "UNCERTAIN",
+            "bars_count": 31,
+            "percentage": 46.97
+          }
+        ],
+        "strategy_selections": [],
+        "factor_attribution": {
+          "winning_trades_count": 0,
+          "losing_trades_count": 0,
+          "avg_composite_score_wins": 0.0,
+          "avg_composite_score_losses": 0.0,
+          "avg_components_wins": {},
+          "avg_components_losses": {}
+        },
+        "benchmark_comparisons": [
+          {
+            "strategy_name": "WinningTraderEngine (Multi-Factor)",
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "max_drawdown_pct": 0.0,
+            "profit_factor": null
+          },
+          {
+            "strategy_name": "Buy and Hold Benchmark",
+            "total_trades": 1,
+            "winning_trades": 1,
+            "losing_trades": 0,
+            "win_rate_pct": 100.0,
+            "net_pnl": 1907.09,
+            "max_drawdown_pct": 4.79,
+            "profit_factor": null
+          },
+          {
+            "strategy_name": "EMA Crossover with RSI Confirmation",
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "max_drawdown_pct": 0.0,
+            "profit_factor": null
+          },
+          {
+            "strategy_name": "MACD with Volume Confirmation",
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "max_drawdown_pct": 0.0,
+            "profit_factor": null
+          }
+        ],
+        "regime_performance": [
+          {
+            "regime": "BEARISH",
+            "bars_count": 4,
+            "occupancy_pct": 6.06,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "BREAKOUT",
+            "bars_count": 0,
+            "occupancy_pct": 0.0,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "BULLISH",
+            "bars_count": 0,
+            "occupancy_pct": 0.0,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "SIDEWAYS",
+            "bars_count": 31,
+            "occupancy_pct": 46.97,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          },
+          {
+            "regime": "UNCERTAIN",
+            "bars_count": 31,
+            "occupancy_pct": 46.97,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "win_rate_pct": 0.0,
+            "net_pnl": 0.0,
+            "profit_factor": null,
+            "strategies_used": []
+          }
+        ],
+        "trades": [],
+        "metadata": {
+          "decisions_count": 66,
+          "fill_timing": "next_bar_open",
+          "initial_cash": 100000.0,
+          "spread_bps": 5.0,
+          "slippage_bps": 5.0,
+          "commission_bps": 10.0
+        }
+      },
+      "regime_partition": [
+        {
+          "regime": "BEARISH",
+          "bars_count": 4,
+          "occupancy_pct": 6.06,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "BREAKOUT",
+          "bars_count": 0,
+          "occupancy_pct": 0.0,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "BULLISH",
+          "bars_count": 0,
+          "occupancy_pct": 0.0,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "SIDEWAYS",
+          "bars_count": 31,
+          "occupancy_pct": 46.97,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        },
+        {
+          "regime": "UNCERTAIN",
+          "bars_count": 31,
+          "occupancy_pct": 46.97,
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "profit_factor": null,
+          "strategies_used": []
+        }
+      ],
+      "strategy_attribution": [],
+      "benchmark_comparisons": [
+        {
+          "strategy_name": "WinningTraderEngine (Multi-Factor)",
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        {
+          "strategy_name": "Buy and Hold Benchmark",
+          "total_trades": 1,
+          "winning_trades": 1,
+          "losing_trades": 0,
+          "win_rate_pct": 100.0,
+          "net_pnl": 1907.09,
+          "max_drawdown_pct": 4.79,
+          "profit_factor": null
+        },
+        {
+          "strategy_name": "EMA Crossover with RSI Confirmation",
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        {
+          "strategy_name": "MACD with Volume Confirmation",
+          "total_trades": 0,
+          "winning_trades": 0,
+          "losing_trades": 0,
+          "win_rate_pct": 0.0,
+          "net_pnl": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null
+        }
+      ]
+    }
+  ],
+  "global_summary": {
+    "datasets_count": 2,
+    "total_candles": 200,
+    "total_trades": 0,
+    "winning_trades": 0,
+    "losing_trades": 0,
+    "win_rate_pct": 0.0,
+    "total_net_pnl": 0.0,
+    "initial_cash_total": 200000.0,
+    "final_equity_total": 200000.0
+  },
+  "dip_buyer_exclusively_bearish": true,
+  "manifest_verification_passed": true,
+  "json_path": null,
+  "tearsheet_path": null
+}

@@ -843,7 +843,7 @@ def render_portfolio_sync_diagnostics(
                     for warning in warnings
                 ]
             ),
-            width="stretch",
+            use_container_width=True,
             hide_index=True,
         )
     else:

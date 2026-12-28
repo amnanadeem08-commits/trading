@@ -1,0 +1,2768 @@
+{
+  "task_id": "TASK-ML-010",
+  "created_at": "2026-10-31T19:53:37.192826",
+  "min_subgroup_sample_size": 15,
+  "btc_regime_research": {
+    "symbol": "BTC/USDT",
+    "n_folds": 6,
+    "cv_samples_count": 1797,
+    "holdout_samples_count": 336,
+    "folds": [
+      {
+        "fold": 0,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-08-26T11:00:00+00:00",
+        "val_start": "2026-08-26T12:00:00+00:00",
+        "val_end": "2026-09-02T11:00:00+00:00",
+        "train_count": 720,
+        "val_count": 168,
+        "train_pos_ratio": 0.5069444444444444,
+        "val_pos_ratio": 0.5238095238095238,
+        "overall_accuracy": 0.5476190476190477,
+        "overall_majority_accuracy": 0.5238095238095238,
+        "overall_brier": 0.24945995909892046,
+        "overall_log_loss": 0.6920703139553928,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 95,
+            "RANGE": 63,
+            "HIGH_VOLATILITY": 10
+          },
+          "regime_shares": {
+            "TRENDING": 0.5654761904761905,
+            "RANGE": 0.375,
+            "HIGH_VOLATILITY": 0.05952380952380952
+          },
+          "dwell_times_hours": {
+            "TRENDING": 7.3076923076923075,
+            "RANGE": 5.7272727272727275,
+            "HIGH_VOLATILITY": 3.3333333333333335
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8723404255319149,
+              "RANGE": 0.09574468085106383,
+              "HIGH_VOLATILITY": 0.031914893617021274
+            },
+            "RANGE": {
+              "TRENDING": 0.1746031746031746,
+              "RANGE": 0.8253968253968254,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.2,
+              "RANGE": 0.1,
+              "HIGH_VOLATILITY": 0.7
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 95,
+              "share": 0.5654761904761905,
+              "pos_ratio": 0.49473684210526314,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5368421052631579,
+              "balanced_accuracy": 0.5398936170212766,
+              "precision": 0.52,
+              "recall": 0.8297872340425532,
+              "specificity": 0.25,
+              "f1_score": 0.6393442622950819,
+              "majority_baseline": 0.5052631578947369,
+              "excess_vs_majority": 0.03157894736842104,
+              "brier_score": 0.2507971304491773,
+              "log_loss": 0.6947542315105847,
+              "confusion_matrix": {
+                "tp": 39,
+                "fp": 36,
+                "tn": 12,
+                "fn": 8
+              }
+            },
+            "RANGE": {
+              "sample_count": 63,
+              "share": 0.375,
+              "pos_ratio": 0.5714285714285714,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5714285714285714,
+              "balanced_accuracy": 0.5462962962962963,
+              "precision": 0.6046511627906976,
+              "recall": 0.7222222222222222,
+              "specificity": 0.37037037037037035,
+              "f1_score": 0.6582278481012659,
+              "majority_baseline": 0.5714285714285714,
+              "excess_vs_majority": 0.0,
+              "brier_score": 0.2482593272229735,
+              "log_loss": 0.6896606430406348,
+              "confusion_matrix": {
+                "tp": 26,
+                "fp": 17,
+                "tn": 10,
+                "fn": 10
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 10,
+              "share": 0.05952380952380952,
+              "pos_ratio": 0.5,
+              "status": "INSUFFICIENT_SAMPLE_SIZE",
+              "accuracy": 0.5,
+              "majority_baseline": 0.5
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.004155576140614941,
+            "trend_threshold": 0.15819333506254746
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 88,
+            "RANGE": 80,
+            "HIGH_VOLATILITY": 0
+          },
+          "regime_shares": {
+            "TRENDING": 0.5238095238095238,
+            "RANGE": 0.47619047619047616,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "dwell_times_hours": {
+            "TRENDING": 9.777777777777779,
+            "RANGE": 8.88888888888889,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9080459770114943,
+              "RANGE": 0.09195402298850575,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.1125,
+              "RANGE": 0.8875,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 88,
+              "share": 0.5238095238095238,
+              "pos_ratio": 0.48863636363636365,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5454545454545454,
+              "balanced_accuracy": 0.5524547803617571,
+              "precision": 0.5211267605633803,
+              "recall": 0.8604651162790697,
+              "specificity": 0.24444444444444444,
+              "f1_score": 0.6491228070175438,
+              "majority_baseline": 0.5113636363636364,
+              "excess_vs_majority": 0.03409090909090906,
+              "brier_score": 0.25057882862640785,
+              "log_loss": 0.694314407266969,
+              "confusion_matrix": {
+                "tp": 37,
+                "fp": 34,
+                "tn": 11,
+                "fn": 6
+              }
+            },
+            "RANGE": {
+              "sample_count": 80,
+              "share": 0.47619047619047616,
+              "pos_ratio": 0.5625,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.55,
+              "balanced_accuracy": 0.526984126984127,
+              "precision": 0.5818181818181818,
+              "recall": 0.7111111111111111,
+              "specificity": 0.34285714285714286,
+              "f1_score": 0.64,
+              "majority_baseline": 0.5625,
+              "excess_vs_majority": -0.012499999999999956,
+              "brier_score": 0.24822920261868422,
+              "log_loss": 0.6896018113126587,
+              "confusion_matrix": {
+                "tp": 32,
+                "fp": 23,
+                "tn": 12,
+                "fn": 13
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 0,
+              "share": 0.0,
+              "status": "EMPTY_REGIME"
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                -0.3550029979290808,
+                0.5670181508155681,
+                -0.3452407561577958
+              ],
+              [
+                2.150470837765116,
+                1.472199169166659,
+                2.0038424462784508
+              ],
+              [
+                -0.2749245051193456,
+                -0.7354269562025371,
+                -0.2464219896302673
+              ]
+            ],
+            "mapping": {
+              "1": "HIGH_VOLATILITY",
+              "0": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 1,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-02T11:00:00+00:00",
+        "val_start": "2026-09-02T12:00:00+00:00",
+        "val_end": "2026-09-09T11:00:00+00:00",
+        "train_count": 888,
+        "val_count": 168,
+        "train_pos_ratio": 0.5101351351351351,
+        "val_pos_ratio": 0.5416666666666666,
+        "overall_accuracy": 0.6130952380952381,
+        "overall_majority_accuracy": 0.5416666666666666,
+        "overall_brier": 0.24728476853292441,
+        "overall_log_loss": 0.6877517701217903,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 45,
+            "RANGE": 76,
+            "HIGH_VOLATILITY": 47
+          },
+          "regime_shares": {
+            "TRENDING": 0.26785714285714285,
+            "RANGE": 0.4523809523809524,
+            "HIGH_VOLATILITY": 0.27976190476190477
+          },
+          "dwell_times_hours": {
+            "TRENDING": 3.0,
+            "RANGE": 5.066666666666666,
+            "HIGH_VOLATILITY": 23.5
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.6666666666666666,
+              "RANGE": 0.3111111111111111,
+              "HIGH_VOLATILITY": 0.022222222222222223
+            },
+            "RANGE": {
+              "TRENDING": 0.18421052631578946,
+              "RANGE": 0.8026315789473685,
+              "HIGH_VOLATILITY": 0.013157894736842105
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.021739130434782608,
+              "HIGH_VOLATILITY": 0.9782608695652174
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 45,
+              "share": 0.26785714285714285,
+              "pos_ratio": 0.5777777777777777,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.6444444444444445,
+              "balanced_accuracy": 0.5931174089068826,
+              "precision": 0.631578947368421,
+              "recall": 0.9230769230769231,
+              "specificity": 0.2631578947368421,
+              "f1_score": 0.7499999999999999,
+              "majority_baseline": 0.5777777777777777,
+              "excess_vs_majority": 0.06666666666666676,
+              "brier_score": 0.2467781222164238,
+              "log_loss": 0.6866955292512422,
+              "confusion_matrix": {
+                "tp": 24,
+                "fp": 14,
+                "tn": 5,
+                "fn": 2
+              }
+            },
+            "RANGE": {
+              "sample_count": 76,
+              "share": 0.4523809523809524,
+              "pos_ratio": 0.5394736842105263,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.618421052631579,
+              "balanced_accuracy": 0.6003484320557491,
+              "precision": 0.6071428571428571,
+              "recall": 0.8292682926829268,
+              "specificity": 0.37142857142857144,
+              "f1_score": 0.7010309278350515,
+              "majority_baseline": 0.5394736842105263,
+              "excess_vs_majority": 0.07894736842105265,
+              "brier_score": 0.24590420639680582,
+              "log_loss": 0.6849499358676067,
+              "confusion_matrix": {
+                "tp": 34,
+                "fp": 22,
+                "tn": 13,
+                "fn": 7
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 47,
+              "share": 0.27976190476190477,
+              "pos_ratio": 0.5106382978723404,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.574468085106383,
+              "balanced_accuracy": 0.5679347826086957,
+              "precision": 0.5526315789473685,
+              "recall": 0.875,
+              "specificity": 0.2608695652173913,
+              "f1_score": 0.6774193548387096,
+              "majority_baseline": 0.5106382978723404,
+              "excess_vs_majority": 0.06382978723404265,
+              "brier_score": 0.25000225377946783,
+              "log_loss": 0.6932936901748243,
+              "confusion_matrix": {
+                "tp": 21,
+                "fp": 17,
+                "tn": 6,
+                "fn": 3
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.003944718994791169,
+            "trend_threshold": 0.16497979685689984
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 81,
+            "RANGE": 76,
+            "HIGH_VOLATILITY": 11
+          },
+          "regime_shares": {
+            "TRENDING": 0.48214285714285715,
+            "RANGE": 0.4523809523809524,
+            "HIGH_VOLATILITY": 0.06547619047619048
+          },
+          "dwell_times_hours": {
+            "TRENDING": 20.25,
+            "RANGE": 38.0,
+            "HIGH_VOLATILITY": 11.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9625,
+              "RANGE": 0.025,
+              "HIGH_VOLATILITY": 0.0125
+            },
+            "RANGE": {
+              "TRENDING": 0.02631578947368421,
+              "RANGE": 0.9736842105263158,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.09090909090909091,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.9090909090909091
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 81,
+              "share": 0.48214285714285715,
+              "pos_ratio": 0.5679012345679012,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.6419753086419753,
+              "balanced_accuracy": 0.6130434782608696,
+              "precision": 0.6440677966101694,
+              "recall": 0.8260869565217391,
+              "specificity": 0.4,
+              "f1_score": 0.7238095238095238,
+              "majority_baseline": 0.5679012345679012,
+              "excess_vs_majority": 0.07407407407407407,
+              "brier_score": 0.24827546177487883,
+              "log_loss": 0.6897846285595673,
+              "confusion_matrix": {
+                "tp": 38,
+                "fp": 21,
+                "tn": 14,
+                "fn": 8
+              }
+            },
+            "RANGE": {
+              "sample_count": 76,
+              "share": 0.4523809523809524,
+              "pos_ratio": 0.5263157894736842,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5921052631578947,
+              "balanced_accuracy": 0.5722222222222222,
+              "precision": 0.5671641791044776,
+              "recall": 0.95,
+              "specificity": 0.19444444444444445,
+              "f1_score": 0.7102803738317757,
+              "majority_baseline": 0.5263157894736842,
+              "excess_vs_majority": 0.06578947368421051,
+              "brier_score": 0.24678237280900045,
+              "log_loss": 0.6867049798095355,
+              "confusion_matrix": {
+                "tp": 38,
+                "fp": 29,
+                "tn": 7,
+                "fn": 2
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 11,
+              "share": 0.06547619047619048,
+              "pos_ratio": 0.45454545454545453,
+              "status": "INSUFFICIENT_SAMPLE_SIZE",
+              "accuracy": 0.5454545454545454,
+              "majority_baseline": 0.5454545454545454
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                2.651067791149389,
+                1.900860903500502,
+                2.1677975687619404
+              ],
+              [
+                0.3178809598594753,
+                -0.1358015842814945,
+                0.5255874625669938
+              ],
+              [
+                -0.650436769620284,
+                -0.19181855692307903,
+                -0.7323927404556448
+              ]
+            ],
+            "mapping": {
+              "0": "HIGH_VOLATILITY",
+              "1": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 2,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-09T11:00:00+00:00",
+        "val_start": "2026-09-09T12:00:00+00:00",
+        "val_end": "2026-09-16T11:00:00+00:00",
+        "train_count": 1056,
+        "val_count": 168,
+        "train_pos_ratio": 0.5151515151515151,
+        "val_pos_ratio": 0.44047619047619047,
+        "overall_accuracy": 0.4880952380952381,
+        "overall_majority_accuracy": 0.44047619047619047,
+        "overall_brier": 0.24898601905715378,
+        "overall_log_loss": 0.6910652865551148,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 72,
+            "RANGE": 48,
+            "HIGH_VOLATILITY": 48
+          },
+          "regime_shares": {
+            "TRENDING": 0.42857142857142855,
+            "RANGE": 0.2857142857142857,
+            "HIGH_VOLATILITY": 0.2857142857142857
+          },
+          "dwell_times_hours": {
+            "TRENDING": 9.0,
+            "RANGE": 5.333333333333333,
+            "HIGH_VOLATILITY": 9.6
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8888888888888888,
+              "RANGE": 0.08333333333333333,
+              "HIGH_VOLATILITY": 0.027777777777777776
+            },
+            "RANGE": {
+              "TRENDING": 0.14583333333333334,
+              "RANGE": 0.8125,
+              "HIGH_VOLATILITY": 0.041666666666666664
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.02127659574468085,
+              "RANGE": 0.06382978723404255,
+              "HIGH_VOLATILITY": 0.9148936170212766
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 72,
+              "share": 0.42857142857142855,
+              "pos_ratio": 0.4583333333333333,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5277777777777778,
+              "balanced_accuracy": 0.5501165501165501,
+              "precision": 0.4909090909090909,
+              "recall": 0.8181818181818182,
+              "specificity": 0.28205128205128205,
+              "f1_score": 0.6136363636363636,
+              "majority_baseline": 0.5416666666666666,
+              "excess_vs_majority": -0.01388888888888884,
+              "brier_score": 0.24797949427796212,
+              "log_loss": 0.6890502974722735,
+              "confusion_matrix": {
+                "tp": 27,
+                "fp": 28,
+                "tn": 11,
+                "fn": 6
+              }
+            },
+            "RANGE": {
+              "sample_count": 48,
+              "share": 0.2857142857142857,
+              "pos_ratio": 0.4166666666666667,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.3541666666666667,
+              "balanced_accuracy": 0.41785714285714287,
+              "precision": 0.37209302325581395,
+              "recall": 0.8,
+              "specificity": 0.03571428571428571,
+              "f1_score": 0.5079365079365079,
+              "majority_baseline": 0.5833333333333334,
+              "excess_vs_majority": -0.22916666666666669,
+              "brier_score": 0.2540171799879194,
+              "log_loss": 0.7011683668961632,
+              "confusion_matrix": {
+                "tp": 16,
+                "fp": 27,
+                "tn": 1,
+                "fn": 4
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 48,
+              "share": 0.2857142857142857,
+              "pos_ratio": 0.4375,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5625,
+              "balanced_accuracy": 0.6058201058201058,
+              "precision": 0.5,
+              "recall": 0.9523809523809523,
+              "specificity": 0.25925925925925924,
+              "f1_score": 0.6557377049180327,
+              "majority_baseline": 0.5625,
+              "excess_vs_majority": 0.0,
+              "brier_score": 0.24546464529517562,
+              "log_loss": 0.6839846898383287,
+              "confusion_matrix": {
+                "tp": 20,
+                "fp": 20,
+                "tn": 7,
+                "fn": 1
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.003957199756643434,
+            "trend_threshold": 0.15751651811042133
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 120,
+            "RANGE": 47,
+            "HIGH_VOLATILITY": 1
+          },
+          "regime_shares": {
+            "TRENDING": 0.7142857142857143,
+            "RANGE": 0.27976190476190477,
+            "HIGH_VOLATILITY": 0.005952380952380952
+          },
+          "dwell_times_hours": {
+            "TRENDING": 40.0,
+            "RANGE": 47.0,
+            "HIGH_VOLATILITY": 1.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9831932773109243,
+              "RANGE": 0.008403361344537815,
+              "HIGH_VOLATILITY": 0.008403361344537815
+            },
+            "RANGE": {
+              "TRENDING": 0.02127659574468085,
+              "RANGE": 0.9787234042553191,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 1.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 120,
+              "share": 0.7142857142857143,
+              "pos_ratio": 0.43333333333333335,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.49166666666666664,
+              "balanced_accuracy": 0.5333710407239819,
+              "precision": 0.4536082474226804,
+              "recall": 0.8461538461538461,
+              "specificity": 0.22058823529411764,
+              "f1_score": 0.5906040268456375,
+              "majority_baseline": 0.5666666666666667,
+              "excess_vs_majority": -0.07500000000000001,
+              "brier_score": 0.24921215241640932,
+              "log_loss": 0.6915172819310673,
+              "confusion_matrix": {
+                "tp": 44,
+                "fp": 53,
+                "tn": 15,
+                "fn": 8
+              }
+            },
+            "RANGE": {
+              "sample_count": 47,
+              "share": 0.27976190476190477,
+              "pos_ratio": 0.44680851063829785,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.46808510638297873,
+              "balanced_accuracy": 0.5054945054945055,
+              "precision": 0.45,
+              "recall": 0.8571428571428571,
+              "specificity": 0.15384615384615385,
+              "f1_score": 0.5901639344262294,
+              "majority_baseline": 0.5531914893617021,
+              "excess_vs_majority": -0.08510638297872342,
+              "brier_score": 0.24940931679116174,
+              "log_loss": 0.6919182640177483,
+              "confusion_matrix": {
+                "tp": 18,
+                "fp": 22,
+                "tn": 4,
+                "fn": 3
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 1,
+              "share": 0.005952380952380952,
+              "pos_ratio": 1.0,
+              "status": "INSUFFICIENT_SAMPLE_SIZE",
+              "accuracy": 1.0,
+              "majority_baseline": 1.0
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                0.3320323225255127,
+                -0.15566908013942826,
+                0.5137586849472177
+              ],
+              [
+                -0.6788169135370985,
+                -0.20728482749525975,
+                -0.7518953451937671
+              ],
+              [
+                2.376712186128498,
+                1.8879926747256537,
+                1.9725570134732264
+              ]
+            ],
+            "mapping": {
+              "2": "HIGH_VOLATILITY",
+              "0": "TRENDING",
+              "1": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 3,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-16T11:00:00+00:00",
+        "val_start": "2026-09-16T12:00:00+00:00",
+        "val_end": "2026-09-23T11:00:00+00:00",
+        "train_count": 1224,
+        "val_count": 168,
+        "train_pos_ratio": 0.5049019607843137,
+        "val_pos_ratio": 0.5535714285714286,
+        "overall_accuracy": 0.5416666666666666,
+        "overall_majority_accuracy": 0.5535714285714286,
+        "overall_brier": 0.25017507781848347,
+        "overall_log_loss": 0.6935384484398417,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 58,
+            "RANGE": 55,
+            "HIGH_VOLATILITY": 55
+          },
+          "regime_shares": {
+            "TRENDING": 0.34523809523809523,
+            "RANGE": 0.3273809523809524,
+            "HIGH_VOLATILITY": 0.3273809523809524
+          },
+          "dwell_times_hours": {
+            "TRENDING": 4.461538461538462,
+            "RANGE": 5.5,
+            "HIGH_VOLATILITY": 13.75
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.7758620689655172,
+              "RANGE": 0.1724137931034483,
+              "HIGH_VOLATILITY": 0.05172413793103448
+            },
+            "RANGE": {
+              "TRENDING": 0.16666666666666666,
+              "RANGE": 0.8333333333333334,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.07272727272727272,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.9272727272727272
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 58,
+              "share": 0.34523809523809523,
+              "pos_ratio": 0.5689655172413793,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5517241379310345,
+              "balanced_accuracy": 0.5575757575757576,
+              "precision": 0.6296296296296297,
+              "recall": 0.5151515151515151,
+              "specificity": 0.6,
+              "f1_score": 0.5666666666666667,
+              "majority_baseline": 0.5689655172413793,
+              "excess_vs_majority": -0.017241379310344862,
+              "brier_score": 0.24703306885716755,
+              "log_loss": 0.6871596763879592,
+              "confusion_matrix": {
+                "tp": 17,
+                "fp": 10,
+                "tn": 15,
+                "fn": 16
+              }
+            },
+            "RANGE": {
+              "sample_count": 55,
+              "share": 0.3273809523809524,
+              "pos_ratio": 0.4909090909090909,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.6363636363636364,
+              "balanced_accuracy": 0.6362433862433863,
+              "precision": 0.6296296296296297,
+              "recall": 0.6296296296296297,
+              "specificity": 0.6428571428571429,
+              "f1_score": 0.6296296296296297,
+              "majority_baseline": 0.509090909090909,
+              "excess_vs_majority": 0.12727272727272732,
+              "brier_score": 0.24761097317410036,
+              "log_loss": 0.6883888000553545,
+              "confusion_matrix": {
+                "tp": 17,
+                "fp": 10,
+                "tn": 18,
+                "fn": 10
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 55,
+              "share": 0.3273809523809524,
+              "pos_ratio": 0.6,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.43636363636363634,
+              "balanced_accuracy": 0.44696969696969696,
+              "precision": 0.5416666666666666,
+              "recall": 0.3939393939393939,
+              "specificity": 0.5,
+              "f1_score": 0.45614035087719296,
+              "majority_baseline": 0.6,
+              "excess_vs_majority": -0.16363636363636364,
+              "brier_score": 0.25605257373116336,
+              "log_loss": 0.7054148018972232,
+              "confusion_matrix": {
+                "tp": 13,
+                "fp": 11,
+                "tn": 11,
+                "fn": 20
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.003973259529679655,
+            "trend_threshold": 0.16035443162480348
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 72,
+            "RANGE": 48,
+            "HIGH_VOLATILITY": 48
+          },
+          "regime_shares": {
+            "TRENDING": 0.42857142857142855,
+            "RANGE": 0.2857142857142857,
+            "HIGH_VOLATILITY": 0.2857142857142857
+          },
+          "dwell_times_hours": {
+            "TRENDING": 14.4,
+            "RANGE": 16.0,
+            "HIGH_VOLATILITY": 24.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9436619718309859,
+              "RANGE": 0.04225352112676056,
+              "HIGH_VOLATILITY": 0.014084507042253521
+            },
+            "RANGE": {
+              "TRENDING": 0.041666666666666664,
+              "RANGE": 0.9375,
+              "HIGH_VOLATILITY": 0.020833333333333332
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.041666666666666664,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.9583333333333334
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 72,
+              "share": 0.42857142857142855,
+              "pos_ratio": 0.5277777777777778,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5833333333333334,
+              "balanced_accuracy": 0.586687306501548,
+              "precision": 0.625,
+              "recall": 0.5263157894736842,
+              "specificity": 0.6470588235294118,
+              "f1_score": 0.5714285714285714,
+              "majority_baseline": 0.5277777777777778,
+              "excess_vs_majority": 0.05555555555555558,
+              "brier_score": 0.24959804339766192,
+              "log_loss": 0.6923573692149986,
+              "confusion_matrix": {
+                "tp": 20,
+                "fp": 12,
+                "tn": 22,
+                "fn": 18
+              }
+            },
+            "RANGE": {
+              "sample_count": 48,
+              "share": 0.2857142857142857,
+              "pos_ratio": 0.5625,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.6041666666666666,
+              "balanced_accuracy": 0.6005291005291005,
+              "precision": 0.6538461538461539,
+              "recall": 0.6296296296296297,
+              "specificity": 0.5714285714285714,
+              "f1_score": 0.6415094339622641,
+              "majority_baseline": 0.5625,
+              "excess_vs_majority": 0.04166666666666663,
+              "brier_score": 0.24401971525640043,
+              "log_loss": 0.6811215350684799,
+              "confusion_matrix": {
+                "tp": 17,
+                "fp": 9,
+                "tn": 12,
+                "fn": 10
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 48,
+              "share": 0.2857142857142857,
+              "pos_ratio": 0.5833333333333334,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4166666666666667,
+              "balanced_accuracy": 0.4285714285714286,
+              "precision": 0.5,
+              "recall": 0.35714285714285715,
+              "specificity": 0.5,
+              "f1_score": 0.41666666666666663,
+              "majority_baseline": 0.5833333333333334,
+              "excess_vs_majority": -0.16666666666666669,
+              "brier_score": 0.25719599201179894,
+              "log_loss": 0.7077269806484682,
+              "confusion_matrix": {
+                "tp": 10,
+                "fp": 10,
+                "tn": 10,
+                "fn": 18
+              }
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                0.33729533650219495,
+                -0.09596152458752416,
+                0.4955147539336517
+              ],
+              [
+                2.4424505745066263,
+                1.930458831828208,
+                2.013569875436507
+              ],
+              [
+                -0.7266616764997292,
+                -0.22626192001176712,
+                -0.807827772728785
+              ]
+            ],
+            "mapping": {
+              "1": "HIGH_VOLATILITY",
+              "0": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 4,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-23T11:00:00+00:00",
+        "val_start": "2026-09-23T12:00:00+00:00",
+        "val_end": "2026-09-30T11:00:00+00:00",
+        "train_count": 1392,
+        "val_count": 168,
+        "train_pos_ratio": 0.5107758620689655,
+        "val_pos_ratio": 0.49404761904761907,
+        "overall_accuracy": 0.44642857142857145,
+        "overall_majority_accuracy": 0.49404761904761907,
+        "overall_brier": 0.2547560961429555,
+        "overall_log_loss": 0.7028011419679007,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 53,
+            "RANGE": 75,
+            "HIGH_VOLATILITY": 40
+          },
+          "regime_shares": {
+            "TRENDING": 0.31547619047619047,
+            "RANGE": 0.44642857142857145,
+            "HIGH_VOLATILITY": 0.23809523809523808
+          },
+          "dwell_times_hours": {
+            "TRENDING": 3.3125,
+            "RANGE": 4.411764705882353,
+            "HIGH_VOLATILITY": 20.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.6981132075471698,
+              "RANGE": 0.2830188679245283,
+              "HIGH_VOLATILITY": 0.018867924528301886
+            },
+            "RANGE": {
+              "TRENDING": 0.20270270270270271,
+              "RANGE": 0.7837837837837838,
+              "HIGH_VOLATILITY": 0.013513513513513514
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.025,
+              "RANGE": 0.025,
+              "HIGH_VOLATILITY": 0.95
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 53,
+              "share": 0.31547619047619047,
+              "pos_ratio": 0.5094339622641509,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5660377358490566,
+              "balanced_accuracy": 0.5641025641025641,
+              "precision": 0.5625,
+              "recall": 0.6666666666666666,
+              "specificity": 0.46153846153846156,
+              "f1_score": 0.6101694915254238,
+              "majority_baseline": 0.5094339622641509,
+              "excess_vs_majority": 0.05660377358490565,
+              "brier_score": 0.2505041947936336,
+              "log_loss": 0.6941958334727114,
+              "confusion_matrix": {
+                "tp": 18,
+                "fp": 14,
+                "tn": 12,
+                "fn": 9
+              }
+            },
+            "RANGE": {
+              "sample_count": 75,
+              "share": 0.44642857142857145,
+              "pos_ratio": 0.48,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.3466666666666667,
+              "balanced_accuracy": 0.35149572649572647,
+              "precision": 0.3617021276595745,
+              "recall": 0.4722222222222222,
+              "specificity": 0.23076923076923078,
+              "f1_score": 0.40963855421686746,
+              "majority_baseline": 0.52,
+              "excess_vs_majority": -0.17333333333333334,
+              "brier_score": 0.2591426656844212,
+              "log_loss": 0.711522027309607,
+              "confusion_matrix": {
+                "tp": 17,
+                "fp": 30,
+                "tn": 9,
+                "fn": 19
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 40,
+              "share": 0.23809523809523808,
+              "pos_ratio": 0.5,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.475,
+              "balanced_accuracy": 0.475,
+              "precision": 0.48,
+              "recall": 0.6,
+              "specificity": 0.35,
+              "f1_score": 0.5333333333333332,
+              "majority_baseline": 0.5,
+              "excess_vs_majority": -0.025000000000000022,
+              "brier_score": 0.2521650475405588,
+              "log_loss": 0.6978515157083267,
+              "confusion_matrix": {
+                "tp": 12,
+                "fp": 13,
+                "tn": 7,
+                "fn": 8
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.0040160101974399615,
+            "trend_threshold": 0.16094503216126335
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 112,
+            "RANGE": 56,
+            "HIGH_VOLATILITY": 0
+          },
+          "regime_shares": {
+            "TRENDING": 0.6666666666666666,
+            "RANGE": 0.3333333333333333,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "dwell_times_hours": {
+            "TRENDING": 56.0,
+            "RANGE": 56.0,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.990990990990991,
+              "RANGE": 0.009009009009009009,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.017857142857142856,
+              "RANGE": 0.9821428571428571,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 112,
+              "share": 0.6666666666666666,
+              "pos_ratio": 0.5089285714285714,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.42857142857142855,
+              "balanced_accuracy": 0.4267942583732057,
+              "precision": 0.44776119402985076,
+              "recall": 0.5263157894736842,
+              "specificity": 0.32727272727272727,
+              "f1_score": 0.4838709677419355,
+              "majority_baseline": 0.5089285714285714,
+              "excess_vs_majority": -0.08035714285714285,
+              "brier_score": 0.2553589392549624,
+              "log_loss": 0.7040551100990996,
+              "confusion_matrix": {
+                "tp": 30,
+                "fp": 37,
+                "tn": 18,
+                "fn": 27
+              }
+            },
+            "RANGE": {
+              "sample_count": 56,
+              "share": 0.3333333333333333,
+              "pos_ratio": 0.4642857142857143,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.48214285714285715,
+              "balanced_accuracy": 0.4935897435897436,
+              "precision": 0.4594594594594595,
+              "recall": 0.6538461538461539,
+              "specificity": 0.3333333333333333,
+              "f1_score": 0.5396825396825398,
+              "majority_baseline": 0.5357142857142857,
+              "excess_vs_majority": -0.05357142857142855,
+              "brier_score": 0.2535504099189416,
+              "log_loss": 0.7002932057055028,
+              "confusion_matrix": {
+                "tp": 17,
+                "fp": 20,
+                "tn": 10,
+                "fn": 9
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 0,
+              "share": 0.0,
+              "status": "EMPTY_REGIME"
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                0.2655901677786087,
+                -0.21366142965443277,
+                0.46723771915080375
+              ],
+              [
+                2.0378005988415535,
+                1.8889014977212653,
+                1.617648215332756
+              ],
+              [
+                -0.742804276269378,
+                -0.24541822072208752,
+                -0.8367288789210214
+              ]
+            ],
+            "mapping": {
+              "1": "HIGH_VOLATILITY",
+              "0": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 5,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-30T11:00:00+00:00",
+        "val_start": "2026-09-30T12:00:00+00:00",
+        "val_end": "2026-10-07T11:00:00+00:00",
+        "train_count": 1560,
+        "val_count": 168,
+        "train_pos_ratio": 0.5089743589743589,
+        "val_pos_ratio": 0.5119047619047619,
+        "overall_accuracy": 0.4880952380952381,
+        "overall_majority_accuracy": 0.5119047619047619,
+        "overall_brier": 0.2503947009183674,
+        "overall_log_loss": 0.6939756800855976,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 78,
+            "RANGE": 44,
+            "HIGH_VOLATILITY": 46
+          },
+          "regime_shares": {
+            "TRENDING": 0.4642857142857143,
+            "RANGE": 0.2619047619047619,
+            "HIGH_VOLATILITY": 0.27380952380952384
+          },
+          "dwell_times_hours": {
+            "TRENDING": 7.090909090909091,
+            "RANGE": 6.285714285714286,
+            "HIGH_VOLATILITY": 11.5
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8701298701298701,
+              "RANGE": 0.09090909090909091,
+              "HIGH_VOLATILITY": 0.03896103896103896
+            },
+            "RANGE": {
+              "TRENDING": 0.1590909090909091,
+              "RANGE": 0.8409090909090909,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.08695652173913043,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.9130434782608695
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 78,
+              "share": 0.4642857142857143,
+              "pos_ratio": 0.5256410256410257,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5,
+              "balanced_accuracy": 0.49538562953197096,
+              "precision": 0.5217391304347826,
+              "recall": 0.5853658536585366,
+              "specificity": 0.40540540540540543,
+              "f1_score": 0.5517241379310345,
+              "majority_baseline": 0.5256410256410257,
+              "excess_vs_majority": -0.02564102564102566,
+              "brier_score": 0.249949469729236,
+              "log_loss": 0.6931240577541905,
+              "confusion_matrix": {
+                "tp": 24,
+                "fp": 22,
+                "tn": 15,
+                "fn": 17
+              }
+            },
+            "RANGE": {
+              "sample_count": 44,
+              "share": 0.2619047619047619,
+              "pos_ratio": 0.5681818181818182,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5227272727272727,
+              "balanced_accuracy": 0.5105263157894737,
+              "precision": 0.5769230769230769,
+              "recall": 0.6,
+              "specificity": 0.42105263157894735,
+              "f1_score": 0.5882352941176471,
+              "majority_baseline": 0.5681818181818182,
+              "excess_vs_majority": -0.045454545454545525,
+              "brier_score": 0.2496909129248058,
+              "log_loss": 0.6926180906007322,
+              "confusion_matrix": {
+                "tp": 15,
+                "fp": 11,
+                "tn": 8,
+                "fn": 10
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 46,
+              "share": 0.27380952380952384,
+              "pos_ratio": 0.43478260869565216,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.43478260869565216,
+              "balanced_accuracy": 0.4480769230769231,
+              "precision": 0.39285714285714285,
+              "recall": 0.55,
+              "specificity": 0.34615384615384615,
+              "f1_score": 0.45833333333333337,
+              "majority_baseline": 0.5652173913043478,
+              "excess_vs_majority": -0.13043478260869562,
+              "brier_score": 0.2518228466676928,
+              "log_loss": 0.6967182991982893,
+              "confusion_matrix": {
+                "tp": 11,
+                "fp": 17,
+                "tn": 9,
+                "fn": 9
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.004012963610046568,
+            "trend_threshold": 0.1585825978463356
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 101,
+            "RANGE": 66,
+            "HIGH_VOLATILITY": 1
+          },
+          "regime_shares": {
+            "TRENDING": 0.6011904761904762,
+            "RANGE": 0.39285714285714285,
+            "HIGH_VOLATILITY": 0.005952380952380952
+          },
+          "dwell_times_hours": {
+            "TRENDING": 20.2,
+            "RANGE": 22.0,
+            "HIGH_VOLATILITY": 1.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.96,
+              "RANGE": 0.03,
+              "HIGH_VOLATILITY": 0.01
+            },
+            "RANGE": {
+              "TRENDING": 0.045454545454545456,
+              "RANGE": 0.9545454545454546,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 1.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 101,
+              "share": 0.6011904761904762,
+              "pos_ratio": 0.4752475247524752,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.44554455445544555,
+              "balanced_accuracy": 0.4481132075471698,
+              "precision": 0.42857142857142855,
+              "recall": 0.5,
+              "specificity": 0.39622641509433965,
+              "f1_score": 0.4615384615384615,
+              "majority_baseline": 0.5247524752475248,
+              "excess_vs_majority": -0.07920792079207922,
+              "brier_score": 0.25320673493570073,
+              "log_loss": 0.6996261335131175,
+              "confusion_matrix": {
+                "tp": 24,
+                "fp": 32,
+                "tn": 21,
+                "fn": 24
+              }
+            },
+            "RANGE": {
+              "sample_count": 66,
+              "share": 0.39285714285714285,
+              "pos_ratio": 0.5757575757575758,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5454545454545454,
+              "balanced_accuracy": 0.5206766917293233,
+              "precision": 0.5909090909090909,
+              "recall": 0.6842105263157895,
+              "specificity": 0.35714285714285715,
+              "f1_score": 0.6341463414634148,
+              "majority_baseline": 0.5757575757575758,
+              "excess_vs_majority": -0.030303030303030387,
+              "brier_score": 0.2460991173858907,
+              "log_loss": 0.6853447277632879,
+              "confusion_matrix": {
+                "tp": 26,
+                "fp": 18,
+                "tn": 10,
+                "fn": 12
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 1,
+              "share": 0.005952380952380952,
+              "pos_ratio": 0.0,
+              "status": "INSUFFICIENT_SAMPLE_SIZE",
+              "accuracy": 1.0,
+              "majority_baseline": 1.0
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                2.1147626065351703,
+                1.9320863055981772,
+                1.6718704198561212
+              ],
+              [
+                0.27092191053184755,
+                -0.2062117035291444,
+                0.46327356872805836
+              ],
+              [
+                -0.7605958232115007,
+                -0.21731774133957213,
+                -0.8634865514025895
+              ]
+            ],
+            "mapping": {
+              "0": "HIGH_VOLATILITY",
+              "1": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "eth_regime_research": {
+    "symbol": "ETH/USDT",
+    "n_folds": 6,
+    "cv_samples_count": 1797,
+    "holdout_samples_count": 336,
+    "folds": [
+      {
+        "fold": 0,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-08-26T11:00:00+00:00",
+        "val_start": "2026-08-26T12:00:00+00:00",
+        "val_end": "2026-09-02T11:00:00+00:00",
+        "train_count": 720,
+        "val_count": 168,
+        "train_pos_ratio": 0.5111111111111111,
+        "val_pos_ratio": 0.5178571428571429,
+        "overall_accuracy": 0.5238095238095238,
+        "overall_majority_accuracy": 0.5178571428571429,
+        "overall_brier": 0.2501401646090504,
+        "overall_log_loss": 0.6934342984658534,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 115,
+            "RANGE": 29,
+            "HIGH_VOLATILITY": 24
+          },
+          "regime_shares": {
+            "TRENDING": 0.6845238095238095,
+            "RANGE": 0.17261904761904762,
+            "HIGH_VOLATILITY": 0.14285714285714285
+          },
+          "dwell_times_hours": {
+            "TRENDING": 14.375,
+            "RANGE": 3.625,
+            "HIGH_VOLATILITY": 24.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9385964912280702,
+              "RANGE": 0.06140350877192982,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.2413793103448276,
+              "RANGE": 0.7241379310344828,
+              "HIGH_VOLATILITY": 0.034482758620689655
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.041666666666666664,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.9583333333333334
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 115,
+              "share": 0.6845238095238095,
+              "pos_ratio": 0.4956521739130435,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5130434782608696,
+              "balanced_accuracy": 0.514367816091954,
+              "precision": 0.5066666666666667,
+              "recall": 0.6666666666666666,
+              "specificity": 0.3620689655172414,
+              "f1_score": 0.5757575757575758,
+              "majority_baseline": 0.5043478260869565,
+              "excess_vs_majority": 0.008695652173913104,
+              "brier_score": 0.2527924639521605,
+              "log_loss": 0.6987477743821692,
+              "confusion_matrix": {
+                "tp": 38,
+                "fp": 37,
+                "tn": 21,
+                "fn": 19
+              }
+            },
+            "RANGE": {
+              "sample_count": 29,
+              "share": 0.17261904761904762,
+              "pos_ratio": 0.4827586206896552,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4827586206896552,
+              "balanced_accuracy": 0.4857142857142857,
+              "precision": 0.47058823529411764,
+              "recall": 0.5714285714285714,
+              "specificity": 0.4,
+              "f1_score": 0.5161290322580646,
+              "majority_baseline": 0.5172413793103449,
+              "excess_vs_majority": -0.03448275862068967,
+              "brier_score": 0.24856394119983236,
+              "log_loss": 0.6902717626724066,
+              "confusion_matrix": {
+                "tp": 8,
+                "fp": 9,
+                "tn": 6,
+                "fn": 6
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 24,
+              "share": 0.14285714285714285,
+              "pos_ratio": 0.6666666666666666,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.625,
+              "balanced_accuracy": 0.53125,
+              "precision": 0.6842105263157895,
+              "recall": 0.8125,
+              "specificity": 0.25,
+              "f1_score": 0.742857142857143,
+              "majority_baseline": 0.6666666666666666,
+              "excess_vs_majority": -0.04166666666666663,
+              "brier_score": 0.2393358335427864,
+              "log_loss": 0.6717952904505878,
+              "confusion_matrix": {
+                "tp": 13,
+                "fp": 6,
+                "tn": 2,
+                "fn": 3
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.005828816398282622,
+            "trend_threshold": 0.11613928449752765
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 86,
+            "RANGE": 82,
+            "HIGH_VOLATILITY": 0
+          },
+          "regime_shares": {
+            "TRENDING": 0.5119047619047619,
+            "RANGE": 0.4880952380952381,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "dwell_times_hours": {
+            "TRENDING": 14.333333333333334,
+            "RANGE": 16.4,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9411764705882353,
+              "RANGE": 0.058823529411764705,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.06097560975609756,
+              "RANGE": 0.9390243902439024,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 86,
+              "share": 0.5119047619047619,
+              "pos_ratio": 0.5116279069767442,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5,
+              "balanced_accuracy": 0.49512987012987014,
+              "precision": 0.5081967213114754,
+              "recall": 0.7045454545454546,
+              "specificity": 0.2857142857142857,
+              "f1_score": 0.5904761904761906,
+              "majority_baseline": 0.5116279069767442,
+              "excess_vs_majority": -0.011627906976744207,
+              "brier_score": 0.25015866020705146,
+              "log_loss": 0.6934665545301335,
+              "confusion_matrix": {
+                "tp": 31,
+                "fp": 30,
+                "tn": 12,
+                "fn": 13
+              }
+            },
+            "RANGE": {
+              "sample_count": 82,
+              "share": 0.4880952380952381,
+              "pos_ratio": 0.524390243902439,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5487804878048781,
+              "balanced_accuracy": 0.5435301132975552,
+              "precision": 0.56,
+              "recall": 0.6511627906976745,
+              "specificity": 0.4358974358974359,
+              "f1_score": 0.6021505376344087,
+              "majority_baseline": 0.524390243902439,
+              "excess_vs_majority": 0.024390243902439046,
+              "brier_score": 0.25012076678675665,
+              "log_loss": 0.693400468935023,
+              "confusion_matrix": {
+                "tp": 28,
+                "fp": 22,
+                "tn": 17,
+                "fn": 15
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 0,
+              "share": 0.0,
+              "status": "EMPTY_REGIME"
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                0.6745491095754856,
+                -0.049884455843264675,
+                1.0142756813657265
+              ],
+              [
+                3.2381568401549288,
+                2.8012237860180735,
+                2.2337230795033123
+              ],
+              [
+                -0.5195939424807311,
+                -0.1877420767107397,
+                -0.5852668742464135
+              ]
+            ],
+            "mapping": {
+              "1": "HIGH_VOLATILITY",
+              "0": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 1,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-02T11:00:00+00:00",
+        "val_start": "2026-09-02T12:00:00+00:00",
+        "val_end": "2026-09-09T11:00:00+00:00",
+        "train_count": 888,
+        "val_count": 168,
+        "train_pos_ratio": 0.5123873873873874,
+        "val_pos_ratio": 0.5178571428571429,
+        "overall_accuracy": 0.5059523809523809,
+        "overall_majority_accuracy": 0.5178571428571429,
+        "overall_brier": 0.24936782405928345,
+        "overall_log_loss": 0.6918477229767623,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 51,
+            "RANGE": 71,
+            "HIGH_VOLATILITY": 46
+          },
+          "regime_shares": {
+            "TRENDING": 0.30357142857142855,
+            "RANGE": 0.4226190476190476,
+            "HIGH_VOLATILITY": 0.27380952380952384
+          },
+          "dwell_times_hours": {
+            "TRENDING": 3.923076923076923,
+            "RANGE": 5.461538461538462,
+            "HIGH_VOLATILITY": 46.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.7450980392156863,
+              "RANGE": 0.23529411764705882,
+              "HIGH_VOLATILITY": 0.0196078431372549
+            },
+            "RANGE": {
+              "TRENDING": 0.17142857142857143,
+              "RANGE": 0.8285714285714286,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.021739130434782608,
+              "HIGH_VOLATILITY": 0.9782608695652174
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 51,
+              "share": 0.30357142857142855,
+              "pos_ratio": 0.5098039215686274,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.47058823529411764,
+              "balanced_accuracy": 0.46384615384615385,
+              "precision": 0.4883720930232558,
+              "recall": 0.8076923076923077,
+              "specificity": 0.12,
+              "f1_score": 0.608695652173913,
+              "majority_baseline": 0.5098039215686274,
+              "excess_vs_majority": -0.039215686274509776,
+              "brier_score": 0.25059285832387596,
+              "log_loss": 0.6943324632576368,
+              "confusion_matrix": {
+                "tp": 21,
+                "fp": 22,
+                "tn": 3,
+                "fn": 5
+              }
+            },
+            "RANGE": {
+              "sample_count": 71,
+              "share": 0.4226190476190476,
+              "pos_ratio": 0.5211267605633803,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.49295774647887325,
+              "balanced_accuracy": 0.4848966613672496,
+              "precision": 0.5102040816326531,
+              "recall": 0.6756756756756757,
+              "specificity": 0.29411764705882354,
+              "f1_score": 0.5813953488372092,
+              "majority_baseline": 0.5211267605633803,
+              "excess_vs_majority": -0.028169014084507005,
+              "brier_score": 0.25228399666411744,
+              "log_loss": 0.6977243742944107,
+              "confusion_matrix": {
+                "tp": 25,
+                "fp": 24,
+                "tn": 10,
+                "fn": 12
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 46,
+              "share": 0.27380952380952384,
+              "pos_ratio": 0.5217391304347826,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5652173913043478,
+              "balanced_accuracy": 0.5511363636363636,
+              "precision": 0.5526315789473685,
+              "recall": 0.875,
+              "specificity": 0.22727272727272727,
+              "f1_score": 0.6774193548387096,
+              "majority_baseline": 0.5217391304347826,
+              "excess_vs_majority": 0.04347826086956519,
+              "brier_score": 0.24350858487586102,
+              "log_loss": 0.6800224186750746,
+              "confusion_matrix": {
+                "tp": 21,
+                "fp": 17,
+                "tn": 5,
+                "fn": 3
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.00541027942093507,
+            "trend_threshold": 0.14204682915305628
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 73,
+            "RANGE": 88,
+            "HIGH_VOLATILITY": 7
+          },
+          "regime_shares": {
+            "TRENDING": 0.43452380952380953,
+            "RANGE": 0.5238095238095238,
+            "HIGH_VOLATILITY": 0.041666666666666664
+          },
+          "dwell_times_hours": {
+            "TRENDING": 6.083333333333333,
+            "RANGE": 8.0,
+            "HIGH_VOLATILITY": 7.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8356164383561644,
+              "RANGE": 0.1506849315068493,
+              "HIGH_VOLATILITY": 0.0136986301369863
+            },
+            "RANGE": {
+              "TRENDING": 0.11494252873563218,
+              "RANGE": 0.8850574712643678,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.14285714285714285,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.8571428571428571
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 73,
+              "share": 0.43452380952380953,
+              "pos_ratio": 0.4657534246575342,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4794520547945205,
+              "balanced_accuracy": 0.5052790346907994,
+              "precision": 0.46875,
+              "recall": 0.8823529411764706,
+              "specificity": 0.1282051282051282,
+              "f1_score": 0.6122448979591837,
+              "majority_baseline": 0.5342465753424658,
+              "excess_vs_majority": -0.05479452054794526,
+              "brier_score": 0.24880488381828264,
+              "log_loss": 0.6906873501673663,
+              "confusion_matrix": {
+                "tp": 30,
+                "fp": 34,
+                "tn": 5,
+                "fn": 4
+              }
+            },
+            "RANGE": {
+              "sample_count": 88,
+              "share": 0.5238095238095238,
+              "pos_ratio": 0.5454545454545454,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5113636363636364,
+              "balanced_accuracy": 0.4916666666666667,
+              "precision": 0.5396825396825397,
+              "recall": 0.7083333333333334,
+              "specificity": 0.275,
+              "f1_score": 0.6126126126126126,
+              "majority_baseline": 0.5454545454545454,
+              "excess_vs_majority": -0.03409090909090906,
+              "brier_score": 0.25091528655493445,
+              "log_loss": 0.6949827757684158,
+              "confusion_matrix": {
+                "tp": 34,
+                "fp": 29,
+                "tn": 11,
+                "fn": 14
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 7,
+              "share": 0.041666666666666664,
+              "pos_ratio": 0.7142857142857143,
+              "status": "INSUFFICIENT_SAMPLE_SIZE",
+              "accuracy": 0.7142857142857143,
+              "majority_baseline": 0.7142857142857143
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                -0.15466382126902573,
+                0.6994886999324198,
+                -0.07912670879954452
+              ],
+              [
+                1.5124095535589779,
+                0.5004288422711977,
+                1.5656409160673421
+              ],
+              [
+                -0.48813709392268945,
+                -0.6573354330819963,
+                -0.5588061803665416
+              ]
+            ],
+            "mapping": {
+              "1": "HIGH_VOLATILITY",
+              "0": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 2,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-09T11:00:00+00:00",
+        "val_start": "2026-09-09T12:00:00+00:00",
+        "val_end": "2026-09-16T11:00:00+00:00",
+        "train_count": 1056,
+        "val_count": 168,
+        "train_pos_ratio": 0.5132575757575758,
+        "val_pos_ratio": 0.4642857142857143,
+        "overall_accuracy": 0.5595238095238095,
+        "overall_majority_accuracy": 0.4642857142857143,
+        "overall_brier": 0.24875739990349577,
+        "overall_log_loss": 0.690686531728594,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 61,
+            "RANGE": 50,
+            "HIGH_VOLATILITY": 57
+          },
+          "regime_shares": {
+            "TRENDING": 0.3630952380952381,
+            "RANGE": 0.2976190476190476,
+            "HIGH_VOLATILITY": 0.3392857142857143
+          },
+          "dwell_times_hours": {
+            "TRENDING": 3.8125,
+            "RANGE": 3.5714285714285716,
+            "HIGH_VOLATILITY": 19.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.7377049180327869,
+              "RANGE": 0.21311475409836064,
+              "HIGH_VOLATILITY": 0.04918032786885246
+            },
+            "RANGE": {
+              "TRENDING": 0.28,
+              "RANGE": 0.72,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.017857142857142856,
+              "RANGE": 0.017857142857142856,
+              "HIGH_VOLATILITY": 0.9642857142857143
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 61,
+              "share": 0.3630952380952381,
+              "pos_ratio": 0.5081967213114754,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5573770491803278,
+              "balanced_accuracy": 0.5526881720430108,
+              "precision": 0.5416666666666666,
+              "recall": 0.8387096774193549,
+              "specificity": 0.26666666666666666,
+              "f1_score": 0.6582278481012658,
+              "majority_baseline": 0.5081967213114754,
+              "excess_vs_majority": 0.0491803278688524,
+              "brier_score": 0.249705454661999,
+              "log_loss": 0.692519866279492,
+              "confusion_matrix": {
+                "tp": 26,
+                "fp": 22,
+                "tn": 8,
+                "fn": 5
+              }
+            },
+            "RANGE": {
+              "sample_count": 50,
+              "share": 0.2976190476190476,
+              "pos_ratio": 0.34,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.48,
+              "balanced_accuracy": 0.5204991087344029,
+              "precision": 0.3548387096774194,
+              "recall": 0.6470588235294118,
+              "specificity": 0.3939393939393939,
+              "f1_score": 0.4583333333333333,
+              "majority_baseline": 0.66,
+              "excess_vs_majority": -0.18000000000000005,
+              "brier_score": 0.2496866177943119,
+              "log_loss": 0.6925174244772356,
+              "confusion_matrix": {
+                "tp": 11,
+                "fp": 20,
+                "tn": 13,
+                "fn": 6
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 57,
+              "share": 0.3392857142857143,
+              "pos_ratio": 0.5263157894736842,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.631578947368421,
+              "balanced_accuracy": 0.6222222222222222,
+              "precision": 0.6153846153846154,
+              "recall": 0.8,
+              "specificity": 0.4444444444444444,
+              "f1_score": 0.6956521739130435,
+              "majority_baseline": 0.5263157894736842,
+              "excess_vs_majority": 0.10526315789473684,
+              "brier_score": 0.24692771157350452,
+              "log_loss": 0.6871184958507546,
+              "confusion_matrix": {
+                "tp": 24,
+                "fp": 15,
+                "tn": 12,
+                "fn": 6
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.005432068856580343,
+            "trend_threshold": 0.13685985391574662
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 94,
+            "RANGE": 71,
+            "HIGH_VOLATILITY": 3
+          },
+          "regime_shares": {
+            "TRENDING": 0.5595238095238095,
+            "RANGE": 0.4226190476190476,
+            "HIGH_VOLATILITY": 0.017857142857142856
+          },
+          "dwell_times_hours": {
+            "TRENDING": 11.75,
+            "RANGE": 14.2,
+            "HIGH_VOLATILITY": 1.5
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9247311827956989,
+              "RANGE": 0.053763440860215055,
+              "HIGH_VOLATILITY": 0.021505376344086023
+            },
+            "RANGE": {
+              "TRENDING": 0.07042253521126761,
+              "RANGE": 0.9295774647887324,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.6666666666666666,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.3333333333333333
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 94,
+              "share": 0.5595238095238095,
+              "pos_ratio": 0.48936170212765956,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.6170212765957447,
+              "balanced_accuracy": 0.6218297101449275,
+              "precision": 0.5735294117647058,
+              "recall": 0.8478260869565217,
+              "specificity": 0.3958333333333333,
+              "f1_score": 0.6842105263157895,
+              "majority_baseline": 0.5106382978723404,
+              "excess_vs_majority": 0.1063829787234043,
+              "brier_score": 0.24584534376212377,
+              "log_loss": 0.6846613413865394,
+              "confusion_matrix": {
+                "tp": 39,
+                "fp": 29,
+                "tn": 19,
+                "fn": 7
+              }
+            },
+            "RANGE": {
+              "sample_count": 71,
+              "share": 0.4226190476190476,
+              "pos_ratio": 0.4507042253521127,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.49295774647887325,
+              "balanced_accuracy": 0.5104166666666666,
+              "precision": 0.4583333333333333,
+              "recall": 0.6875,
+              "specificity": 0.3333333333333333,
+              "f1_score": 0.5499999999999999,
+              "majority_baseline": 0.5492957746478874,
+              "excess_vs_majority": -0.05633802816901412,
+              "brier_score": 0.24936432978153358,
+              "log_loss": 0.6918726525336473,
+              "confusion_matrix": {
+                "tp": 22,
+                "fp": 26,
+                "tn": 13,
+                "fn": 10
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 3,
+              "share": 0.017857142857142856,
+              "pos_ratio": 0.0,
+              "status": "INSUFFICIENT_SAMPLE_SIZE",
+              "accuracy": 0.3333333333333333,
+              "majority_baseline": 1.0
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                0.5474784639417999,
+                0.05570614272385982,
+                0.782416856496939
+              ],
+              [
+                -0.560983553915947,
+                -0.200653074553487,
+                -0.6381028651088283
+              ],
+              [
+                3.560141863488502,
+                2.5788695041912657,
+                2.561850595903796
+              ]
+            ],
+            "mapping": {
+              "2": "HIGH_VOLATILITY",
+              "0": "TRENDING",
+              "1": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 3,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-16T11:00:00+00:00",
+        "val_start": "2026-09-16T12:00:00+00:00",
+        "val_end": "2026-09-23T11:00:00+00:00",
+        "train_count": 1224,
+        "val_count": 168,
+        "train_pos_ratio": 0.5065359477124183,
+        "val_pos_ratio": 0.5535714285714286,
+        "overall_accuracy": 0.5178571428571429,
+        "overall_majority_accuracy": 0.5535714285714286,
+        "overall_brier": 0.24836280285167017,
+        "overall_log_loss": 0.6898189778696892,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 91,
+            "RANGE": 40,
+            "HIGH_VOLATILITY": 37
+          },
+          "regime_shares": {
+            "TRENDING": 0.5416666666666666,
+            "RANGE": 0.23809523809523808,
+            "HIGH_VOLATILITY": 0.22023809523809523
+          },
+          "dwell_times_hours": {
+            "TRENDING": 8.272727272727273,
+            "RANGE": 4.444444444444445,
+            "HIGH_VOLATILITY": 7.4
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8791208791208791,
+              "RANGE": 0.08791208791208792,
+              "HIGH_VOLATILITY": 0.03296703296703297
+            },
+            "RANGE": {
+              "TRENDING": 0.1794871794871795,
+              "RANGE": 0.7948717948717948,
+              "HIGH_VOLATILITY": 0.02564102564102564
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.10810810810810811,
+              "RANGE": 0.02702702702702703,
+              "HIGH_VOLATILITY": 0.8648648648648649
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 91,
+              "share": 0.5416666666666666,
+              "pos_ratio": 0.5604395604395604,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5604395604395604,
+              "balanced_accuracy": 0.553921568627451,
+              "precision": 0.6078431372549019,
+              "recall": 0.6078431372549019,
+              "specificity": 0.5,
+              "f1_score": 0.6078431372549019,
+              "majority_baseline": 0.5604395604395604,
+              "excess_vs_majority": 0.0,
+              "brier_score": 0.24824732045258296,
+              "log_loss": 0.6895709347402916,
+              "confusion_matrix": {
+                "tp": 31,
+                "fp": 20,
+                "tn": 20,
+                "fn": 20
+              }
+            },
+            "RANGE": {
+              "sample_count": 40,
+              "share": 0.23809523809523808,
+              "pos_ratio": 0.6,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.45,
+              "balanced_accuracy": 0.45833333333333337,
+              "precision": 0.5555555555555556,
+              "recall": 0.4166666666666667,
+              "specificity": 0.5,
+              "f1_score": 0.4761904761904762,
+              "majority_baseline": 0.6,
+              "excess_vs_majority": -0.14999999999999997,
+              "brier_score": 0.24923325347268457,
+              "log_loss": 0.6916016484080314,
+              "confusion_matrix": {
+                "tp": 10,
+                "fp": 8,
+                "tn": 8,
+                "fn": 14
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 37,
+              "share": 0.22023809523809523,
+              "pos_ratio": 0.4864864864864865,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4864864864864865,
+              "balanced_accuracy": 0.48976608187134507,
+              "precision": 0.4782608695652174,
+              "recall": 0.6111111111111112,
+              "specificity": 0.3684210526315789,
+              "f1_score": 0.5365853658536586,
+              "majority_baseline": 0.5135135135135135,
+              "excess_vs_majority": -0.027027027027026973,
+              "brier_score": 0.24770579943211232,
+              "log_loss": 0.6885018184978374,
+              "confusion_matrix": {
+                "tp": 11,
+                "fp": 12,
+                "tn": 7,
+                "fn": 7
+              }
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.00557323305545028,
+            "trend_threshold": 0.13679788471528073
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 136,
+            "RANGE": 32,
+            "HIGH_VOLATILITY": 0
+          },
+          "regime_shares": {
+            "TRENDING": 0.8095238095238095,
+            "RANGE": 0.19047619047619047,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "dwell_times_hours": {
+            "TRENDING": 13.6,
+            "RANGE": 3.2,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9264705882352942,
+              "RANGE": 0.07352941176470588,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.2903225806451613,
+              "RANGE": 0.7096774193548387,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 136,
+              "share": 0.8095238095238095,
+              "pos_ratio": 0.5588235294117647,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5367647058823529,
+              "balanced_accuracy": 0.5293859649122807,
+              "precision": 0.5844155844155844,
+              "recall": 0.5921052631578947,
+              "specificity": 0.4666666666666667,
+              "f1_score": 0.5882352941176471,
+              "majority_baseline": 0.5588235294117647,
+              "excess_vs_majority": -0.022058823529411797,
+              "brier_score": 0.24762466011321682,
+              "log_loss": 0.6883296292812761,
+              "confusion_matrix": {
+                "tp": 45,
+                "fp": 32,
+                "tn": 28,
+                "fn": 31
+              }
+            },
+            "RANGE": {
+              "sample_count": 32,
+              "share": 0.19047619047619047,
+              "pos_ratio": 0.53125,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4375,
+              "balanced_accuracy": 0.4392156862745098,
+              "precision": 0.4666666666666667,
+              "recall": 0.4117647058823529,
+              "specificity": 0.4666666666666667,
+              "f1_score": 0.43749999999999994,
+              "majority_baseline": 0.53125,
+              "excess_vs_majority": -0.09375,
+              "brier_score": 0.2514999094900969,
+              "log_loss": 0.6961487093704448,
+              "confusion_matrix": {
+                "tp": 7,
+                "fp": 8,
+                "tn": 7,
+                "fn": 10
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 0,
+              "share": 0.0,
+              "status": "EMPTY_REGIME"
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                2.7769040193212455,
+                1.2654873376241753,
+                2.206209696569741
+              ],
+              [
+                0.2905173835034588,
+                0.21031989207077947,
+                0.5233463402976105
+              ],
+              [
+                -0.6129722132175223,
+                -0.3413880315592041,
+                -0.7199159543626631
+              ]
+            ],
+            "mapping": {
+              "0": "HIGH_VOLATILITY",
+              "1": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 4,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-23T11:00:00+00:00",
+        "val_start": "2026-09-23T12:00:00+00:00",
+        "val_end": "2026-09-30T11:00:00+00:00",
+        "train_count": 1392,
+        "val_count": 168,
+        "train_pos_ratio": 0.5122126436781609,
+        "val_pos_ratio": 0.48214285714285715,
+        "overall_accuracy": 0.4880952380952381,
+        "overall_majority_accuracy": 0.48214285714285715,
+        "overall_brier": 0.2511688208344249,
+        "overall_log_loss": 0.6955157398690478,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 68,
+            "RANGE": 100,
+            "HIGH_VOLATILITY": 0
+          },
+          "regime_shares": {
+            "TRENDING": 0.40476190476190477,
+            "RANGE": 0.5952380952380952,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "dwell_times_hours": {
+            "TRENDING": 7.555555555555555,
+            "RANGE": 12.5,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8805970149253731,
+              "RANGE": 0.11940298507462686,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.08,
+              "RANGE": 0.92,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 68,
+              "share": 0.40476190476190477,
+              "pos_ratio": 0.5147058823529411,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.45588235294117646,
+              "balanced_accuracy": 0.45151515151515154,
+              "precision": 0.4772727272727273,
+              "recall": 0.6,
+              "specificity": 0.30303030303030304,
+              "f1_score": 0.5316455696202532,
+              "majority_baseline": 0.5147058823529411,
+              "excess_vs_majority": -0.05882352941176466,
+              "brier_score": 0.2570822054950267,
+              "log_loss": 0.707507636607945,
+              "confusion_matrix": {
+                "tp": 21,
+                "fp": 23,
+                "tn": 10,
+                "fn": 14
+              }
+            },
+            "RANGE": {
+              "sample_count": 100,
+              "share": 0.5952380952380952,
+              "pos_ratio": 0.46,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.51,
+              "balanced_accuracy": 0.5124798711755233,
+              "precision": 0.4716981132075472,
+              "recall": 0.5434782608695652,
+              "specificity": 0.48148148148148145,
+              "f1_score": 0.5050505050505051,
+              "majority_baseline": 0.54,
+              "excess_vs_majority": -0.030000000000000027,
+              "brier_score": 0.24714771926521567,
+              "log_loss": 0.6873612500865977,
+              "confusion_matrix": {
+                "tp": 25,
+                "fp": 28,
+                "tn": 26,
+                "fn": 21
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 0,
+              "share": 0.0,
+              "status": "EMPTY_REGIME"
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.005549604747436934,
+            "trend_threshold": 0.14533094304246852
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 63,
+            "RANGE": 105,
+            "HIGH_VOLATILITY": 0
+          },
+          "regime_shares": {
+            "TRENDING": 0.375,
+            "RANGE": 0.625,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "dwell_times_hours": {
+            "TRENDING": 10.5,
+            "RANGE": 17.5,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.9047619047619048,
+              "RANGE": 0.09523809523809523,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.04807692307692308,
+              "RANGE": 0.9519230769230769,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 63,
+              "share": 0.375,
+              "pos_ratio": 0.5396825396825397,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4603174603174603,
+              "balanced_accuracy": 0.449290060851927,
+              "precision": 0.5,
+              "recall": 0.5882352941176471,
+              "specificity": 0.3103448275862069,
+              "f1_score": 0.5405405405405405,
+              "majority_baseline": 0.5396825396825397,
+              "excess_vs_majority": -0.07936507936507936,
+              "brier_score": 0.2558688697259177,
+              "log_loss": 0.7050612564315863,
+              "confusion_matrix": {
+                "tp": 20,
+                "fp": 20,
+                "tn": 9,
+                "fn": 14
+              }
+            },
+            "RANGE": {
+              "sample_count": 105,
+              "share": 0.625,
+              "pos_ratio": 0.44761904761904764,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.5047619047619047,
+              "balanced_accuracy": 0.5093543653705063,
+              "precision": 0.45614035087719296,
+              "recall": 0.5531914893617021,
+              "specificity": 0.46551724137931033,
+              "f1_score": 0.5,
+              "majority_baseline": 0.5523809523809524,
+              "excess_vs_majority": -0.04761904761904767,
+              "brier_score": 0.24834879149952924,
+              "log_loss": 0.6897884299315246,
+              "confusion_matrix": {
+                "tp": 26,
+                "fp": 31,
+                "tn": 27,
+                "fn": 21
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 0,
+              "share": 0.0,
+              "status": "EMPTY_REGIME"
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                2.8942432435924195,
+                1.0220748519417535,
+                2.2244118818844627
+              ],
+              [
+                0.2515038723978897,
+                0.46790598707378234,
+                0.4783071115677742
+              ],
+              [
+                -0.560851936620768,
+                -0.49736842930818465,
+                -0.6560794543210411
+              ]
+            ],
+            "mapping": {
+              "0": "HIGH_VOLATILITY",
+              "1": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      },
+      {
+        "fold": 5,
+        "train_start": "2026-07-27T12:00:00+00:00",
+        "train_end": "2026-09-30T11:00:00+00:00",
+        "val_start": "2026-09-30T12:00:00+00:00",
+        "val_end": "2026-10-07T11:00:00+00:00",
+        "train_count": 1560,
+        "val_count": 168,
+        "train_pos_ratio": 0.5089743589743589,
+        "val_pos_ratio": 0.5,
+        "overall_accuracy": 0.47023809523809523,
+        "overall_majority_accuracy": 0.5,
+        "overall_brier": 0.25473499097807206,
+        "overall_log_loss": 0.7028634024811666,
+        "rule_based": {
+          "regime_counts": {
+            "TRENDING": 90,
+            "RANGE": 72,
+            "HIGH_VOLATILITY": 6
+          },
+          "regime_shares": {
+            "TRENDING": 0.5357142857142857,
+            "RANGE": 0.42857142857142855,
+            "HIGH_VOLATILITY": 0.03571428571428571
+          },
+          "dwell_times_hours": {
+            "TRENDING": 5.0,
+            "RANGE": 4.0,
+            "HIGH_VOLATILITY": 3.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8089887640449438,
+              "RANGE": 0.1797752808988764,
+              "HIGH_VOLATILITY": 0.011235955056179775
+            },
+            "RANGE": {
+              "TRENDING": 0.2361111111111111,
+              "RANGE": 0.75,
+              "HIGH_VOLATILITY": 0.013888888888888888
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.16666666666666666,
+              "RANGE": 0.16666666666666666,
+              "HIGH_VOLATILITY": 0.6666666666666666
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 90,
+              "share": 0.5357142857142857,
+              "pos_ratio": 0.45555555555555555,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4666666666666667,
+              "balanced_accuracy": 0.46241911398705826,
+              "precision": 0.4146341463414634,
+              "recall": 0.4146341463414634,
+              "specificity": 0.5102040816326531,
+              "f1_score": 0.4146341463414634,
+              "majority_baseline": 0.5444444444444444,
+              "excess_vs_majority": -0.07777777777777772,
+              "brier_score": 0.2572246451196725,
+              "log_loss": 0.7080286444862756,
+              "confusion_matrix": {
+                "tp": 17,
+                "fp": 24,
+                "tn": 25,
+                "fn": 24
+              }
+            },
+            "RANGE": {
+              "sample_count": 72,
+              "share": 0.42857142857142855,
+              "pos_ratio": 0.5277777777777778,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.4583333333333333,
+              "balanced_accuracy": 0.4605263157894737,
+              "precision": 0.48484848484848486,
+              "recall": 0.42105263157894735,
+              "specificity": 0.5,
+              "f1_score": 0.4507042253521127,
+              "majority_baseline": 0.5277777777777778,
+              "excess_vs_majority": -0.06944444444444448,
+              "brier_score": 0.25508030566766426,
+              "log_loss": 0.7034627800204939,
+              "confusion_matrix": {
+                "tp": 16,
+                "fp": 17,
+                "tn": 17,
+                "fn": 22
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 6,
+              "share": 0.03571428571428571,
+              "pos_ratio": 0.8333333333333334,
+              "status": "INSUFFICIENT_SAMPLE_SIZE",
+              "accuracy": 0.6666666666666666,
+              "majority_baseline": 0.8333333333333334
+            }
+          },
+          "detector_parameters": {
+            "vol_threshold": 0.0053182862062074055,
+            "trend_threshold": 0.14069419293081925
+          }
+        },
+        "kmeans": {
+          "regime_counts": {
+            "TRENDING": 42,
+            "RANGE": 126,
+            "HIGH_VOLATILITY": 0
+          },
+          "regime_shares": {
+            "TRENDING": 0.25,
+            "RANGE": 0.75,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "dwell_times_hours": {
+            "TRENDING": 5.25,
+            "RANGE": 15.75,
+            "HIGH_VOLATILITY": 0.0
+          },
+          "transition_matrix": {
+            "TRENDING": {
+              "TRENDING": 0.8292682926829268,
+              "RANGE": 0.17073170731707318,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "RANGE": {
+              "TRENDING": 0.06349206349206349,
+              "RANGE": 0.9365079365079365,
+              "HIGH_VOLATILITY": 0.0
+            },
+            "HIGH_VOLATILITY": {
+              "TRENDING": 0.0,
+              "RANGE": 0.0,
+              "HIGH_VOLATILITY": 0.0
+            }
+          },
+          "regime_performance": {
+            "TRENDING": {
+              "sample_count": 42,
+              "share": 0.25,
+              "pos_ratio": 0.47619047619047616,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.42857142857142855,
+              "balanced_accuracy": 0.425,
+              "precision": 0.3888888888888889,
+              "recall": 0.35,
+              "specificity": 0.5,
+              "f1_score": 0.36842105263157887,
+              "majority_baseline": 0.5238095238095238,
+              "excess_vs_majority": -0.09523809523809529,
+              "brier_score": 0.256808949938973,
+              "log_loss": 0.7072619743408127,
+              "confusion_matrix": {
+                "tp": 7,
+                "fp": 11,
+                "tn": 11,
+                "fn": 13
+              }
+            },
+            "RANGE": {
+              "sample_count": 126,
+              "share": 0.75,
+              "pos_ratio": 0.5079365079365079,
+              "status": "VALID_SAMPLE",
+              "accuracy": 0.48412698412698413,
+              "balanced_accuracy": 0.48462701612903225,
+              "precision": 0.4915254237288136,
+              "recall": 0.453125,
+              "specificity": 0.5161290322580645,
+              "f1_score": 0.4715447154471545,
+              "majority_baseline": 0.5079365079365079,
+              "excess_vs_majority": -0.02380952380952378,
+              "brier_score": 0.25404367132443845,
+              "log_loss": 0.7013972118612847,
+              "confusion_matrix": {
+                "tp": 29,
+                "fp": 30,
+                "tn": 32,
+                "fn": 35
+              }
+            },
+            "HIGH_VOLATILITY": {
+              "sample_count": 0,
+              "share": 0.0,
+              "status": "EMPTY_REGIME"
+            }
+          },
+          "detector_parameters": {
+            "centroids": [
+              [
+                3.0512892765328163,
+                1.0730775466727882,
+                2.3081056959381443
+              ],
+              [
+                0.25305889993350206,
+                0.509665958176769,
+                0.4765447810192909
+              ],
+              [
+                -0.5341057645111051,
+                -0.5162120409855315,
+                -0.6265847967355158
+              ]
+            ],
+            "mapping": {
+              "0": "HIGH_VOLATILITY",
+              "1": "TRENDING",
+              "2": "RANGE"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
