@@ -1,0 +1,12 @@
+cd D:\trading
+New-Item -ItemType Directory -Force .agents
+if (Test-Path .agents\mcp.json) { "mcp.json pehle se mojood hai" } else { Move-Item agentsmcp.json .agents\mcp.json }
+Get-Content .agents\mcp.json
+{
+  "mcpServers": {
+    "colab-mcp": {
+      "command": "uvx",
+      "args": ["git+https://github.com/googlecolab/colab-mcp"]
+    }
+  }
+}

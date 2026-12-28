@@ -69,8 +69,7 @@ def test_same_input_same_fill_output() -> None:
 def test_partial_fill_fraction() -> None:
     cfg = FillConfig(fill_fraction=1.0, default_quantity=10.0)
     order = _buy_order(qty=10.0)
-    ex = SimulatedFillExecutor(config=cfg)
-    full = ex.execute(order, fill_fraction=1.0)
-    partial = ex.execute(order, fill_fraction=0.5)
+    full = SimulatedFillExecutor(config=cfg).execute(order, fill_fraction=1.0)
+    partial = SimulatedFillExecutor(config=cfg).execute(order, fill_fraction=0.5)
     assert partial.fill.quantity == pytest.approx(5.0)
     assert partial.fill.notional < full.fill.notional

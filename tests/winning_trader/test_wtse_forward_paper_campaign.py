@@ -41,6 +41,7 @@ from scripts.run_wtse_forward_paper_trading import (
 )
 from tests.winning_trader.fixtures import make_bullish_candles, make_sample_strategy
 from winning_trader.engine.winning_trader_engine import WinningTraderEngine
+from winning_trader.ml.concrete_ml_provider import ConcreteMLPredictionProvider
 from winning_trader.regime.regime_state import MarketRegime
 
 PKT = ZoneInfo("Asia/Karachi")
@@ -48,7 +49,7 @@ PKT = ZoneInfo("Asia/Karachi")
 
 def _make_test_engine(market: str = "binance_spot") -> WinningTraderEngine:
     """Helper to create a deterministic engine configured with an active trend strategy."""
-    engine = WinningTraderEngine()
+    engine = WinningTraderEngine(ml_provider=ConcreteMLPredictionProvider(min_candles=30))
     strategy = make_sample_strategy(name="Bullish Momentum EMA", market=market)
     engine.register_strategy(strategy, [MarketRegime.BULLISH, MarketRegime.BREAKOUT])
     return engine
@@ -65,7 +66,7 @@ def test_t01_campaign_batch_runner_dry_run_safety(tmp_path: Path) -> None:
     """Test T01: Dry-run campaign execution evaluates WTSE engine with zero storage mutations."""
     paper_dir = tmp_path / "paper_dry_run"
     val_dir = tmp_path / "val_dry_run"
-    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto")
+    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto:binance")
     v_store = FilePredictionValidationStore(base_dir=val_dir)
     engine = _make_test_engine("binance_spot")
 
@@ -110,7 +111,7 @@ def test_t02_campaign_batch_runner_executes_forward_paper_trades(tmp_path: Path)
     """Test T02: Active forward campaign batch records orders, fills, and positions in store."""
     paper_dir = tmp_path / "paper_active"
     val_dir = tmp_path / "val_active"
-    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto")
+    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto:binance")
     v_store = FilePredictionValidationStore(base_dir=val_dir)
     engine = _make_test_engine("binance_spot")
 
@@ -240,7 +241,7 @@ def test_t05_campaign_prediction_auto_logging_and_scorecard(tmp_path: Path) -> N
     """Test T05: Forward execution auto-logs predictions and computes scorecard metrics when evaluated."""
     paper_dir = tmp_path / "paper_pred"
     val_dir = tmp_path / "val_pred"
-    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto")
+    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto:binance")
     v_store = FilePredictionValidationStore(base_dir=val_dir)
     engine = _make_test_engine("binance_spot")
 
@@ -305,7 +306,7 @@ def test_t06_campaign_multi_strategy_attribution_reconciliation(tmp_path: Path) 
     """Test T06: Strategy-level attribution correctly rolls up closed trades into performance tearsheet."""
     paper_dir = tmp_path / "paper_attr"
     val_dir = tmp_path / "val_attr"
-    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto")
+    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto:binance")
     v_store = FilePredictionValidationStore(base_dir=val_dir)
 
     # Seed store with a closed position attributed to "strat_trend_pullback"
@@ -315,7 +316,7 @@ def test_t06_campaign_multi_strategy_attribution_reconciliation(tmp_path: Path) 
             session_id="sess_attr_001",
             signal_id="sig_attr_001",
             symbol_id="ETH/USDT",
-            market_id="crypto",
+            market_id="crypto:binance",
             side=PaperOrderSide.BUY,
             decision=DecisionState.BUY,
             decision_source=DecisionSource.STATISTICAL_ONLY,
@@ -340,7 +341,7 @@ def test_t06_campaign_multi_strategy_attribution_reconciliation(tmp_path: Path) 
             request_id="req_attr_001",
             signal_id="sig_attr_001",
             symbol_id="ETH/USDT",
-            market_id="crypto",
+            market_id="crypto:binance",
             side=PaperOrderSide.BUY,
             quantity=2.0,
             reference_price=3000.0,
@@ -357,7 +358,7 @@ def test_t06_campaign_multi_strategy_attribution_reconciliation(tmp_path: Path) 
             trade_id="trade_attr_001",
             position_id="pos_attr_001",
             symbol="ETH/USDT",
-            market="crypto",
+            market="crypto:binance",
             realized_pnl=385.0,
             commission=12.0,
             slippage=3.0,
@@ -399,7 +400,7 @@ def test_t07_campaign_idempotency_under_repeated_runs(tmp_path: Path) -> None:
     """Test T07: Running the forward campaign batch twice for the same timestamp is idempotent."""
     paper_dir = tmp_path / "paper_idem"
     val_dir = tmp_path / "val_idem"
-    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto")
+    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto:binance")
     v_store = FilePredictionValidationStore(base_dir=val_dir)
     engine = _make_test_engine("binance_spot")
 
@@ -441,7 +442,7 @@ def test_t07_campaign_idempotency_under_repeated_runs(tmp_path: Path) -> None:
 def test_campaign_tearsheet_ascii_rendering(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Verify ASCII terminal tearsheet prints without formatting exceptions."""
     paper_dir = tmp_path / "paper_ts"
-    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto")
+    p_store = FilePaperTradingStore(base_dir=paper_dir, market_id="crypto:binance")
 
     eval_time = datetime(2026, 11, 8, 12, 0, tzinfo=UTC)
     candles = make_bullish_candles(count=30, symbol="BTCUSDT", end_time=eval_time)

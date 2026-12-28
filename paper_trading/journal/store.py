@@ -30,16 +30,21 @@ class PaperJournalStore:
 
     def append(self, entry: PaperJournalEntry) -> PaperJournalEntry:
         """Append a journal entry; return existing entry when journal_id already recorded."""
+        stored, _ = self.append_with_created(entry)
+        return stored
+
+    def append_with_created(self, entry: PaperJournalEntry) -> tuple[PaperJournalEntry, bool]:
+        """Append a journal entry and report whether this call created a new row."""
         with self._lock:
             existing = self._entries_by_id.get(entry.journal_id)
             if existing is not None:
-                return existing
+                return existing, False
             if len(self._entries) >= self._max_entries:
                 msg = f"Paper journal store capacity exceeded: {self._max_entries}"
                 raise ValueError(msg)
             self._entries.append(entry)
             self._entries_by_id[entry.journal_id] = entry
-            return entry
+            return entry, True
 
     def append_review(self, review: PaperJournalReviewNote) -> PaperJournalReviewNote:
         """Append a review note linked to an existing journal entry."""
@@ -107,6 +112,28 @@ class PaperJournalStore:
             total_fees=sum(e.fees for e in entries),
             symbol_ids=symbols,
         )
+
+    def remove_entry(self, entry: PaperJournalEntry) -> bool:
+        """Remove only this exact entry object created by a failed operation."""
+        with self._lock:
+            current = self._entries_by_id.get(entry.journal_id)
+            if current is None or current is not entry:
+                return False
+            self._entries = [e for e in self._entries if e is not entry]
+            self._entries_by_id.pop(entry.journal_id, None)
+            return True
+
+    def remove_entries_for_fill(self, *, session_id: str, fill_id: str) -> int:
+        """Remove at most the most recent entry matching session and fill.
+
+        Kept for backward compatibility only. Rollback uses ``remove_entry`` so
+        an earlier successful entry with the same identifiers is never deleted.
+        """
+        with self._lock:
+            for entry in reversed(self._entries):
+                if entry.session_id == session_id and entry.fill_id == fill_id:
+                    return 1 if self.remove_entry(entry) else 0
+            return 0
 
     def entries(self) -> tuple[PaperJournalEntry, ...]:
         with self._lock:

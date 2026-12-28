@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-11-09
+**Last updated:** 2026-12-28
 **Control system:** TIOS
 
 ## Snapshot
@@ -10,17 +10,17 @@
 | Product | Khaldun Trade |
 | Current version (platform baseline) | Foundation + Phase 2 ML + Signal Engine V1.0 + Paper Trading V1.2 + Backtesting V1 + Prediction Validation foundation |
 | Product version target | V1.6 Winning Trader Strategy Engine foundation |
-| Current sprint | Sprint-014 — WTSE Forward Paper-Trading Campaign & Empirical Scorecard Validation |
-| Current task | none |
-| Task status | idle |
-| Previous task | TASK-WTSE-009 (**complete**) |
-| Current milestone | WTSE Controlled Forward Paper-Trading Execution & Prediction Scorecard Tracking (TASK-WTSE-009 complete) |
+| Current sprint | Sprint-019 — WTSE Historical Backtesting Simulation (Complete) |
+| Current task | None |
+| Task status | complete |
+| Previous task | TASK-WTSE-024 (**complete**) |
+| Current milestone | TASK-WTSE-024 Complete (Robustness Research, Online Read-Only Validation & Final Project Closure) |
 | Coverage gate | ≥ 88% |
 | Broker automation | Disabled |
 | Signal Engine | V1.0 path **accepted** |
 | Paper Trading | V1.2 path **accepted**; Production Wire-Up, Integrity, & WTSE Forward Execution **delivered** (TASK-PAPER-008, TASK-PAPER-010, TASK-WTSE-006) |
 | Backtesting | V1 path **accepted** |
-| Prediction Validation | Foundation + Auto-Logging + Durable Storage/Evaluation + Production Auto-Logging Wire-Up **delivered** (VALIDATION-001, VALIDATION-002, VALIDATION-003, VALIDATION-004) |
+| Prediction Validation | Foundation + Auto-Logging + Durable Storage/Evaluation + Production Auto-Logging Wire-Up **delivered** (VALIDATION-001, VALIDATION-002, 003, 004) |
 | Strategy Builder foundation | 100% (STRATEGY-001 complete) |
 | Portfolio Analytics foundation | 100% (PORTFOLIO-001 complete) |
 | Signal universe | 20 crypto + 20 PSX + all PMEX instruments (`signal_universe.yaml`) |
@@ -37,7 +37,7 @@
 
 ## Next Sprint / Task
 
-**Platform idle awaiting next task authorization** — see [`NEXT_TASK.md`](NEXT_TASK.md).
+Active task: none — see [`NEXT_TASK.md`](NEXT_TASK.md).
 
 ## Sync Rule
 

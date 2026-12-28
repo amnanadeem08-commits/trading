@@ -300,7 +300,7 @@ def _number_mapping(raw: object) -> dict[str, float]:
     for key, value in raw.items():
         try:
             values[str(key).upper()] = float(value)
-        except TypeError, ValueError:
+        except (TypeError, ValueError):
             continue
     return values
 

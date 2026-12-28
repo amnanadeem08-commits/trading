@@ -22,3 +22,4 @@ class BacktestRunResult(PlatformModel):
     started_at: UTCDateTime
     completed_at: UTCDateTime
     deterministic: bool = True
+    equity_curve: tuple[float, ...] = ()

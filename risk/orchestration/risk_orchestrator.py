@@ -121,7 +121,7 @@ class RiskOrchestrator:
             )
             self._engines.set_state(engine_id, RiskState.APPROVED)
             return merged
-        except RiskNotFoundError, PolicyNotFoundError:
+        except (RiskNotFoundError, PolicyNotFoundError):
             raise
         except Exception as error:
             self._engines.set_state(engine_id, RiskState.FAILED)

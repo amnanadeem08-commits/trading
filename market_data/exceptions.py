@@ -53,3 +53,25 @@ class MarketVersionError(MarketDataError):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="market_version_error")
+
+
+class CandleAdapterError(MarketDataError):
+    """Raised when candle adapter conversion or retrieval fails."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="candle_adapter_error")
+
+
+class CandleValidationError(MarketValidationError):
+    """Raised when candle fields violate OHLC or timestamp invariants."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.code = "candle_validation_error"
+
+
+class IncompleteDatasetError(MarketDataError):
+    """Raised when an ingested dataset has unresolved gaps or fails completeness checks."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="incomplete_dataset_error")

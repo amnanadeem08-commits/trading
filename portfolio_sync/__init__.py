@@ -19,6 +19,10 @@ from portfolio_sync.service import (
     portfolio_stage_message,
     unavailable_result,
 )
+from portfolio_sync.tearsheet import (
+    generate_portfolio_tearsheet_html,
+    generate_portfolio_tearsheet_markdown,
+)
 from portfolio_sync.universe import stable_unique_symbols
 
 __all__ = [
@@ -31,6 +35,8 @@ __all__ = [
     "PortfolioSyncService",
     "PortfolioWarning",
     "PortfolioWarningCode",
+    "generate_portfolio_tearsheet_html",
+    "generate_portfolio_tearsheet_markdown",
     "portfolio_rows_for_display",
     "portfolio_stage_message",
     "project_portfolio_signals",

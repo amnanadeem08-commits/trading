@@ -19,4 +19,4 @@ Record AI/trading predictions and deterministically validate them against later 
 
 | Sprint | Status |
 |--------|--------|
-| [Sprint-004 Prediction Validation](sprints/Sprint-004_Prediction_Validation/) | VALIDATION-001 complete |
+| [Sprint-004 Prediction Validation](sprints/Sprint-004_Prediction_Validation/) | VALIDATION-001 complete; VALIDATION-002 complete |

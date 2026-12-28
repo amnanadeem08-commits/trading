@@ -27,3 +27,4 @@ class OpenBacktestPosition:
     risk_verdict_status: RiskVerdictStatus
     entry_at: UTCDateTime
     entry_bar_index: int
+    target_price_source: str = "config_fixed"

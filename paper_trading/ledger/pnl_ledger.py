@@ -19,6 +19,12 @@ class PnLLedger:
             self._entries.append(entry)
             return entry
 
+    def _rollback_append(self, entry: PnLLedgerEntry) -> None:
+        """Remove the last row only if it is this entry (failed open compensation)."""
+        with self._lock:
+            if self._entries and self._entries[-1] is entry:
+                self._entries.pop()
+
     def entries(self) -> tuple[PnLLedgerEntry, ...]:
         with self._lock:
             return tuple(self._entries)

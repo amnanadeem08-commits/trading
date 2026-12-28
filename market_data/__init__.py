@@ -1,6 +1,24 @@
 """Market data framework public API."""
 
+from market_data.adapters.connector_candle_adapter import (
+    ConnectorCandleAdapter,
+    dataframe_to_candles,
+    filter_candles_window,
+    normalize_timestamp_to_utc,
+)
+from market_data.adapters.historical_binance_downloader import HistoricalBinanceDownloader
+from market_data.adapters.historical_csv_importer import HistoricalCSVImporter
+from market_data.adapters.historical_dataset_pipeline import (
+    CandleGap,
+    HistoricalDatasetManifest,
+    HistoricalDatasetPipeline,
+    HistoricalIngestionResult,
+    parse_timeframe_delta,
+)
 from market_data.exceptions import (
+    CandleAdapterError,
+    CandleValidationError,
+    IncompleteDatasetError,
     MarketDataError,
     MarketNormalizationError,
     MarketRecordNotFoundError,
@@ -55,7 +73,17 @@ from market_data.versioning.market_version import MarketVersion, MarketVersionRe
 __all__ = [
     "BookLevel",
     "Candle",
+    "CandleAdapterError",
+    "CandleGap",
+    "CandleValidationError",
+    "ConnectorCandleAdapter",
     "EventRecord",
+    "HistoricalBinanceDownloader",
+    "HistoricalCSVImporter",
+    "HistoricalDatasetManifest",
+    "HistoricalDatasetPipeline",
+    "HistoricalIngestionResult",
+    "IncompleteDatasetError",
     "MarketCatalogEntry",
     "MarketDataError",
     "MarketDataRegistry",
@@ -83,6 +111,8 @@ __all__ = [
     "StreamResult",
     "Tick",
     "build_stream_from_repository",
+    "dataframe_to_candles",
+    "filter_candles_window",
     "get_market_data_registry",
     "map_fields",
     "market_record_from_historical",
@@ -93,6 +123,8 @@ __all__ = [
     "normalize_quote_payload",
     "normalize_tick_payload",
     "normalize_timestamp",
+    "normalize_timestamp_to_utc",
+    "parse_timeframe_delta",
     "records_from_repository",
     "register_from_repository",
     "register_version_from_repository",

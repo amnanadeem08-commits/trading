@@ -26,6 +26,7 @@ class PaperOrderRequest(PlatformModel):
     signal_id: str = Field(min_length=1)
     symbol_id: str = Field(min_length=1)
     market_id: str = Field(min_length=1)
+    quote_currency: str | None = None
     side: PaperOrderSide
     decision: DecisionState
     decision_source: DecisionSource

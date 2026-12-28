@@ -77,6 +77,17 @@ class PaperJournalService:
         gate: PaperRiskGateResult | None = None,
     ) -> PaperJournalEntry:
         """Record a journal entry from an accepted simulated fill (PAPER-004 result)."""
+        entry, _ = self.record_fill_accepted_tracked(signal=signal, result=result, gate=gate)
+        return entry
+
+    def record_fill_accepted_tracked(
+        self,
+        *,
+        signal: ExplainableSignal,
+        result: PaperFillResult,
+        gate: PaperRiskGateResult | None = None,
+    ) -> tuple[PaperJournalEntry, bool]:
+        """Record an accepted fill and report whether a new journal row was created."""
         trade_state = _trade_state_from_fill(result)
         pos = result.position_entry
         fill = result.fill
@@ -124,7 +135,7 @@ class PaperJournalService:
             validation_outcome=None,
             explanatory_notes=result.message,
         )
-        return self._store.append(entry)
+        return self._store.append_with_created(entry)
 
     def record_fill_rejected(
         self,
@@ -245,6 +256,14 @@ class PaperJournalService:
 
     def get(self, journal_id: str) -> PaperJournalEntry:
         return self._store.get(journal_id)
+
+    def rollback_fill(self, *, session_id: str, fill_id: str) -> int:
+        """Remove the most recent journal entry for an unpersisted fill."""
+        return self._store.remove_entries_for_fill(session_id=session_id, fill_id=fill_id)
+
+    def rollback_entry(self, entry: PaperJournalEntry) -> bool:
+        """Remove only the exact journal entry created by a failed operation."""
+        return self._store.remove_entry(entry)
 
     def get_by_session(self, session_id: str) -> tuple[PaperJournalEntry, ...]:
         return self._store.get_by_session(session_id)

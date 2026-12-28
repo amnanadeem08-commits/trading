@@ -1,4 +1,4 @@
-﻿"""
+"""
 Pakistan Stock Exchange data connector.
 
 This uses Yahoo Finance tickers for PSX listings, which usually end in .KA

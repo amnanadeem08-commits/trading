@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from models.market import CANONICAL_MARKET_CRYPTO_BINANCE, normalize_market_id
 from strategy_builder.contracts import (
     CandleField,
     ComparisonOperator,
@@ -144,19 +145,19 @@ def bollinger_mean_reversion_strategy() -> StrategyDefinition:
                 IndicatorSpec(
                     indicator_id="bb_lower",
                     kind=IndicatorKind.BOLLINGER_LOWER,
-                    period=5,
+                    period=20,
                     standard_deviations=2.0,
                 ),
                 IndicatorSpec(
                     indicator_id="bb_middle",
                     kind=IndicatorKind.BOLLINGER_MIDDLE,
-                    period=5,
+                    period=20,
                     standard_deviations=2.0,
                 ),
                 IndicatorSpec(
                     indicator_id="bb_upper",
                     kind=IndicatorKind.BOLLINGER_UPPER,
-                    period=5,
+                    period=20,
                     standard_deviations=2.0,
                 ),
             ),
@@ -252,5 +253,124 @@ def macd_volume_confirmation_strategy() -> StrategyDefinition:
             ),
             description="MACD crossover accepted only with above-average volume.",
             tags=("example", "macd", "volume"),
+        )
+    )
+
+
+def bearish_reversal_dip_buyer_strategy(
+    market: str = "binance_spot",
+) -> StrategyDefinition:
+    """Mean-reverting spot dip buyer for bearish regimes requiring confirmed lower-band reclaim and volume accumulation."""
+    norm_market = market.strip().lower()
+    canonical = normalize_market_id(norm_market, fail_closed=False)
+    rsi_oversold_ceiling = 33.0 if canonical == "psx" else 36.0
+
+    buy_rules = RuleGroup(
+        rule_id="bearish-dip-buy",
+        operator=GroupOperator.AND,
+        children=(
+            ComparisonRule(
+                rule_id="rsi-oversold-ceiling",
+                operator=ComparisonOperator.LESS_THAN,
+                left=_indicator("rsi_14"),
+                right=_constant(rsi_oversold_ceiling),
+            ),
+            ComparisonRule(
+                rule_id="rsi-freefall-floor",
+                operator=ComparisonOperator.GREATER_THAN,
+                left=_indicator("rsi_14"),
+                right=_constant(15.0),
+            ),
+            ComparisonRule(
+                rule_id="bb-lower-reclaim",
+                operator=ComparisonOperator.CROSSING_ABOVE,
+                left=_indicator("close"),
+                right=_indicator("bb_lower"),
+            ),
+            ComparisonRule(
+                rule_id="volume-confirm-accumulation",
+                operator=ComparisonOperator.GREATER_THAN,
+                left=_indicator("volume"),
+                right=_indicator("volume_sma_20"),
+            ),
+        ),
+    )
+
+    exit_rules = ComparisonRule(
+        rule_id="bb-middle-mean-reversion-exit",
+        operator=ComparisonOperator.GREATER_THAN,
+        left=_indicator("close"),
+        right=_indicator("bb_middle"),
+    )
+
+    return create_strategy(
+        StrategyDraft(
+            name="Bearish Reversal Dip-Buyer",
+            version="1.0.0",
+            market=norm_market,
+            supported_timeframes=("1h",),
+            entry_rules=EntryRules(
+                buy=buy_rules,
+                sell=None,  # Strictly long-only spot: zero short selling
+            ),
+            exit_rules=exit_rules,
+            risk_configuration_reference="risk:default-spot@1.0.0",
+            stop_loss_rule=ProtectionRule(
+                kind=ProtectionKind.ATR_MULTIPLE,
+                value=1.5,
+                indicator_id="atr_14",
+            ),
+            take_profit_rule=ProtectionRule(
+                kind=ProtectionKind.ATR_MULTIPLE,
+                value=3.0,
+                indicator_id="atr_14",
+            ),
+            required_indicators=(
+                IndicatorSpec(
+                    indicator_id="close",
+                    kind=IndicatorKind.CLOSE,
+                ),
+                IndicatorSpec(
+                    indicator_id="rsi_14",
+                    kind=IndicatorKind.RSI,
+                    period=14,
+                ),
+                IndicatorSpec(
+                    indicator_id="bb_lower",
+                    kind=IndicatorKind.BOLLINGER_LOWER,
+                    period=20,
+                    standard_deviations=2.0,
+                ),
+                IndicatorSpec(
+                    indicator_id="bb_middle",
+                    kind=IndicatorKind.BOLLINGER_MIDDLE,
+                    period=20,
+                    standard_deviations=2.0,
+                ),
+                IndicatorSpec(
+                    indicator_id="bb_upper",
+                    kind=IndicatorKind.BOLLINGER_UPPER,
+                    period=20,
+                    standard_deviations=2.0,
+                ),
+                IndicatorSpec(
+                    indicator_id="volume",
+                    kind=IndicatorKind.VOLUME,
+                    source=CandleField.VOLUME,
+                ),
+                IndicatorSpec(
+                    indicator_id="volume_sma_20",
+                    kind=IndicatorKind.VOLUME_MOVING_AVERAGE,
+                    source=CandleField.VOLUME,
+                    period=20,
+                ),
+                IndicatorSpec(
+                    indicator_id="atr_14",
+                    kind=IndicatorKind.ATR,
+                    period=14,
+                ),
+            ),
+            description="Mean-reverting spot dip buyer for bearish regimes requiring confirmed lower-band reclaim and volume accumulation.",
+            tags=("example", "bearish", "reversal", "dip_buyer", "mean_reversion", "spot_only"),
         )
     )

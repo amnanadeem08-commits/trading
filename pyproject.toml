@@ -32,7 +32,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["models*", "config*", "historical*", "market_data*", "feature_engineering*", "feature_store*", "training_pipeline*", "model_registry*", "inference_pipeline*", "ml_runtime*", "ml_engine_plugins*", "framework_adapters*", "artifact_management*", "storage_providers*", "connectors*", "events*", "versioning*", "audit*", "feature_flags*", "research*", "architecture*", "health*", "metrics*", "platform_logging*", "security*", "notifications*", "monitoring*", "services*", "pipeline*", "workflow*", "data*", "core*", "ml*", "ai*", "decision*", "risk*", "signal_engine*", "paper_trading*", "backtesting*", "prediction_validation*", "strategy_builder*", "portfolio_sync*", "execution*", "plugins*"]
+include = ["models*", "config*", "historical*", "market_data*", "feature_engineering*", "feature_store*", "training_pipeline*", "model_registry*", "inference_pipeline*", "ml_runtime*", "ml_engine_plugins*", "framework_adapters*", "artifact_management*", "storage_providers*", "connectors*", "events*", "versioning*", "audit*", "feature_flags*", "research*", "architecture*", "health*", "metrics*", "platform_logging*", "security*", "notifications*", "monitoring*", "services*", "pipeline*", "workflow*", "data*", "core*", "ml*", "ai*", "decision*", "risk*", "signal_engine*", "paper_trading*", "backtesting*", "prediction_validation*", "strategy_builder*", "portfolio_sync*", "execution*", "plugins*", "winning_trader*"]
 
 [tool.black]
 line-length = 100
@@ -73,7 +73,7 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 explicit_package_bases = true
 mypy_path = "."
-packages = ["models", "config", "historical", "market_data", "feature_engineering", "feature_store", "training_pipeline", "model_registry", "inference_pipeline", "ml_runtime", "ml_engine_plugins", "framework_adapters", "artifact_management", "storage_providers", "connectors", "events", "versioning", "audit", "feature_flags", "research", "architecture", "health", "metrics", "platform_logging", "security", "notifications", "monitoring", "services", "pipeline", "workflow", "data", "core", "ml", "ai", "decision", "risk", "signal_engine", "paper_trading", "backtesting", "prediction_validation", "strategy_builder", "portfolio_sync", "execution", "plugins"]
+packages = ["models", "config", "historical", "market_data", "feature_engineering", "feature_store", "training_pipeline", "model_registry", "inference_pipeline", "ml_runtime", "ml_engine_plugins", "framework_adapters", "artifact_management", "storage_providers", "connectors", "events", "versioning", "audit", "feature_flags", "research", "architecture", "health", "metrics", "platform_logging", "security", "notifications", "monitoring", "services", "pipeline", "workflow", "data", "core", "ml", "ai", "decision", "risk", "signal_engine", "paper_trading", "backtesting", "prediction_validation", "strategy_builder", "portfolio_sync", "execution", "plugins", "winning_trader"]
 exclude = ["connectors/binance_connector\\.py", "connectors/psx_connector\\.py", "connectors/pmex_connector\\.py", "core/indicators\\.py", "core/sentiment\\.py", "core/llm_analyzer\\.py"]
 
 [[tool.mypy.overrides]]
@@ -89,9 +89,10 @@ module = "numpy.*"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit", "tests/ml", "tests/ai", "tests/decision", "tests/risk", "tests/signal_engine", "tests/paper_trading", "tests/backtesting", "tests/prediction_validation", "tests/strategy_builder", "tests/portfolio_sync", "tests/execution", "tests/connectors", "tests/paper", "tests/historical", "tests/market_data", "tests/feature_engineering", "tests/feature_store", "tests/training_pipeline", "tests/model_registry", "tests/inference_pipeline", "tests/ml_runtime", "tests/ml_engine_plugins", "tests/framework_adapters", "tests/artifact_management", "tests/storage_providers", "tests/contract", "tests/architecture", "tests/integration"]
+testpaths = [
+    "tests/api","tests/unit", "tests/ml", "tests/ai", "tests/decision", "tests/risk", "tests/signal_engine", "tests/paper_trading", "tests/backtesting", "tests/prediction_validation", "tests/strategy_builder", "tests/portfolio_sync", "tests/execution", "tests/connectors", "tests/paper", "tests/historical", "tests/market_data", "tests/feature_engineering", "tests/feature_store", "tests/training_pipeline", "tests/model_registry", "tests/inference_pipeline", "tests/ml_runtime", "tests/ml_engine_plugins", "tests/framework_adapters", "tests/artifact_management", "tests/storage_providers", "tests/contract", "tests/architecture", "tests/integration", "tests/winning_trader"]
 pythonpath = ["."]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [
     "unit: Unit tests",
     "integration: Integration tests",
@@ -781,6 +782,19 @@ forbidden_modules = [
     "services",
     "pipeline",
     "workflow",
+    "dashboard",
+    "api",
+    "research",
+]
+
+
+[[tool.importlinter.contracts]]
+name = "Winning trader must not import forbidden execution layers"
+type = "forbidden"
+source_modules = ["winning_trader"]
+forbidden_modules = [
+    "execution",
+    "connectors",
     "dashboard",
     "api",
     "research",

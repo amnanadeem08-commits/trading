@@ -14,6 +14,7 @@ import pandas as pd
 from market_data.models.candle import Candle
 from models.common import utc_now
 from models.decision import DecisionState
+from models.market import normalize_market_id
 from models.prediction import SignalDirection
 from prediction_validation.contracts.prediction import PredictionRecord
 from strategy_builder.contracts import PositionContext, ProtectionKind, StrategyDefinition, StrategyOutcome
@@ -26,6 +27,7 @@ from winning_trader.ranking.ranked_strategy import RankedStrategy
 from winning_trader.ranking.ranker import StrategyRanker
 from winning_trader.regime.detector import RegimeDetector
 from winning_trader.regime.regime_state import MarketRegime
+from winning_trader.reporting.prediction_logging import log_wtse_directional_predictions
 from winning_trader.risk.wtse_risk_engine import WTSERiskEngine
 from winning_trader.routing.regime_router import RegimeRouter
 
@@ -131,6 +133,10 @@ class WinningTraderEngine:
         portfolio_value: float | None = None,
         existing_exposure: float = 0.0,
         current_position: Any | None = None,
+        fee_pct: float | None = None,
+        slippage_pct: float | None = None,
+        spread_pct: float | None = None,
+        all_in_risk: bool = True,
     ) -> WTSEDecision:
         """Execute end-to-end strategy evaluation, risk validation, and decision emission."""
         try:
@@ -145,6 +151,10 @@ class WinningTraderEngine:
                 portfolio_value=portfolio_value,
                 existing_exposure=existing_exposure,
                 current_position=current_position,
+                fee_pct=fee_pct,
+                slippage_pct=slippage_pct,
+                spread_pct=spread_pct,
+                all_in_risk=all_in_risk,
             )
         except Exception as exc:
             logger.exception("WinningTraderEngine encountered unhandled exception: %s", exc)
@@ -171,6 +181,10 @@ class WinningTraderEngine:
         portfolio_value: float | None,
         existing_exposure: float,
         current_position: Any | None,
+        fee_pct: float | None = None,
+        slippage_pct: float | None = None,
+        spread_pct: float | None = None,
+        all_in_risk: bool = True,
     ) -> WTSEDecision:
         # Step 1: Normalize and validate input candles
         parsed_candles = _normalize_candles(candles, symbol_id=symbol, market_id=market)
@@ -246,11 +260,14 @@ class WinningTraderEngine:
             # Map position context if provided
             pos_context: PositionContext | None = None
             if current_position is not None:
-                pos_context = PositionContext(
-                    entry_price=float(getattr(current_position, "entry_price", current_price)),
-                    quantity=float(getattr(current_position, "quantity", 1.0)),
-                    highest_price=float(getattr(current_position, "highest_price", current_price)),
-                )
+                if isinstance(current_position, PositionContext):
+                    pos_context = current_position
+                else:
+                    pos_context = PositionContext(
+                        entry_price=float(getattr(current_position, "entry_price", current_price)),
+                        quantity=float(getattr(current_position, "quantity", 1.0)),
+                        highest_price=float(getattr(current_position, "highest_price", current_price)),
+                    )
 
             # Evaluate strategy rules
             eval_res = self.evaluator.evaluate(
@@ -289,6 +306,10 @@ class WinningTraderEngine:
                     take_profit_price=tp_price,
                     portfolio_value=portfolio_value,
                     existing_exposure=existing_exposure,
+                    fee_pct=fee_pct,
+                    slippage_pct=slippage_pct,
+                    spread_pct=spread_pct,
+                    all_in_risk=all_in_risk,
                 )
             else:
                 risk_eval = None
@@ -301,7 +322,7 @@ class WinningTraderEngine:
                     "strategy_name": strategy.name,
                     "regime_compatible": True,
                     "reward_to_risk": risk_eval.reward_to_risk if risk_eval else 1.5,
-                    "signal_confidence": 0.85 if is_directional else 0.5,
+                    "signal_confidence": 0.85 if (is_directional or eval_res.outcome == StrategyOutcome.EXIT) else 0.5,
                     "risk_approved": risk_eval.is_approved if risk_eval else True,
                     "risk_score": risk_eval.risk_score if risk_eval else 1.0,
                     "strategy_outcome": eval_res.outcome.value,
@@ -309,6 +330,7 @@ class WinningTraderEngine:
                     "nlp_payload": nlp_payload,
                     "metadata": {
                         "outcome": eval_res.outcome.value,
+                        "triggered_rule_ids": list(eval_res.triggered_rule_ids),
                         "sl_price": sl_price,
                         "tp_price": tp_price,
                         "rejection_reasons": list(risk_eval.rejection_reasons) if risk_eval else [],
@@ -385,7 +407,7 @@ class WinningTraderEngine:
             strategy_id=winning_candidate.strategy_id,
             strategy_name=winning_candidate.strategy_name,
             decision_state=final_state,
-            entry_reference=current_price if final_state in {DecisionState.BUY, DecisionState.SELL} else None,
+            entry_reference=current_price if final_state in {DecisionState.BUY, DecisionState.SELL, DecisionState.FULL_EXIT} else None,
             stop_loss_reference=meta.get("sl_price") if final_state in {DecisionState.BUY, DecisionState.SELL} else None,
             take_profit_reference=meta.get("tp_price") if final_state in {DecisionState.BUY, DecisionState.SELL} else None,
             reward_to_risk=winning_risk.reward_to_risk if winning_risk else None,
@@ -401,6 +423,7 @@ class WinningTraderEngine:
             metadata={
                 "regime_details": regime_assessment.details,
                 "strategy_outcome": winning_eval.outcome.value,
+                "triggered_rule_ids": list(winning_eval.triggered_rule_ids),
                 "ml_prediction": ml_payload.model_dump(),
                 "nlp_sentiment": nlp_payload.model_dump(),
             },
@@ -450,29 +473,14 @@ class WinningTraderEngine:
         timeframe: str,
     ) -> None:
         """Record directional decision into the prediction validation store."""
+        if self.prediction_store is None:
+            return
         try:
-            direction = (
-                SignalDirection.BUY if decision.decision_state == DecisionState.BUY else SignalDirection.SELL
-            )
-            # 24 bars default horizon
-            due_at = predicted_at + timedelta(hours=24)
-            pred_id = f"pred_wtse_{decision.market}_{decision.symbol}_{uuid.uuid4().hex[:8]}"
-
-            record = PredictionRecord(
-                prediction_id=pred_id,
-                signal_id=decision.decision_id,
-                symbol_id=decision.symbol,
-                market_id=decision.market,
+            log_wtse_directional_predictions(
+                decision,
+                store=self.prediction_store,
                 timeframe=timeframe,
-                predicted_at=predicted_at,
-                prediction_horizon_bars=24,
-                validation_due_at=due_at,
-                predicted_direction=direction,
-                predicted_target=decision.take_profit_reference,
-                confidence=decision.confidence,
-                model_reference=f"strategy_{decision.strategy_id}",
                 reference_price=current_price,
             )
-            self.prediction_store.record_prediction(record)
         except Exception as exc:
             logger.warning("Could not record WTSE prediction to store: %s", exc)

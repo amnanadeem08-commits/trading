@@ -1,4 +1,4 @@
-﻿"""
+"""
 Run this to scan Binance/USDT crypto pairs, Pakistan Stock Exchange symbols,
 PMEX instruments, or combined markets in one Excel workbook.
 
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -47,7 +47,9 @@ from core.signal_workbook import (
 )
 from legacy_config import MARKET, SIGNAL_ONLY
 from pmex.scanner import scan_pmex_market
+from paper_trading.adapters.scanner_paper_adapter import auto_paper_trade_scanner_results
 from psx.scanner import scan_psx_market
+from signal_engine.adapters.scanner_auto_logger import auto_log_scanner_results
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -166,7 +168,7 @@ def _technical_fallback_signal(
         signal, confidence = "HOLD", "low"
         why = "No directional RSI/MACD gate fired (neutral/conflict)"
 
-    return {
+    res = {
         "symbol": symbol,
         "signal": signal,
         "confidence": confidence,
@@ -184,7 +186,12 @@ def _technical_fallback_signal(
         "signal_source": "technical_rules",
         "llm_status": llm_status,
         "llm_used": False,
+        "rsi": rsi,
+        "macd_histogram": hist,
     }
+    if "last_close" in technicals:
+        res["current_price"] = float(technicals["last_close"])
+    return res
 
 
 def scan_market(
@@ -194,54 +201,97 @@ def scan_market(
 ) -> pd.DataFrame:
     print(f"\n=== Scanning {market.upper()} ===")
     if market == "psx":
-        return scan_psx_market(symbols=symbols)
-    if market == "pmex":
+        df_result = scan_psx_market(symbols=symbols)
+    elif market == "pmex":
         resolved_symbols = list(get_symbols_and_fetcher(market, symbols_override=symbols)[0])
-        return scan_pmex_market(symbols=resolved_symbols)
+        df_result = scan_pmex_market(symbols=resolved_symbols)
+    else:
+        sentiment_note = get_market_context(market)
+        symbols_resolved, fetch_ohlcv, sleep_seconds = get_symbols_and_fetcher(
+            market,
+            symbols_override=symbols,
+        )
 
-    sentiment_note = get_market_context(market)
-    symbols, fetch_ohlcv, sleep_seconds = get_symbols_and_fetcher(
-        market,
-        symbols_override=symbols,
-    )
+        results = []
+        for i, symbol in enumerate(symbols_resolved, 1):
+            print(f"[{i}/{len(symbols_resolved)}] Analyzing {symbol}...")
+            try:
+                df = fetch_ohlcv(symbol)
+                if len(df) < 30:
+                    print("  skipped: not enough candle history")
+                    continue
 
-    results = []
-    for i, symbol in enumerate(symbols, 1):
-        print(f"[{i}/{len(symbols)}] Analyzing {symbol}...")
-        try:
-            df = fetch_ohlcv(symbol)
-            if len(df) < 30:
-                print("  skipped: not enough candle history")
+                technicals = summarize_technical(df)
+                signal = analyze(symbol, technicals, sentiment_note, market_name=market)
+
+                # Attach technical context and timestamp without altering required legacy keys
+                if "timestamp" in df.columns:
+                    latest_ts = df["timestamp"].iloc[-1]
+                    if hasattr(latest_ts, "to_pydatetime"):
+                        latest_ts = latest_ts.to_pydatetime()
+                    if getattr(latest_ts, "tzinfo", None) is None:
+                        latest_ts = latest_ts.replace(tzinfo=UTC)
+                    ts_val = latest_ts.isoformat()
+                else:
+                    ts_val = datetime.now(UTC).isoformat()
+
+                signal.setdefault("timestamp", ts_val)
+                signal.setdefault("current_price", technicals.get("last_close"))
+                signal.setdefault("rsi", technicals.get("rsi"))
+                signal.setdefault("macd", technicals.get("macd"))
+                signal.setdefault("macd_signal", technicals.get("macd_signal"))
+                signal.setdefault("macd_histogram", technicals.get("macd_histogram"))
+                signal.setdefault("volatility_pct", technicals.get("volatility_pct"))
+
+                results.append(signal)
+
+                print(f"  -> {signal['signal']} (confidence: {signal['confidence']})")
+                time.sleep(sleep_seconds)
+
+            except (AIAuthenticationError, AIConfigurationError):
+                raise
+            except AIRateLimitError as e:
+                fallback_signal = _technical_fallback_signal(symbol, technicals)
+                if "timestamp" in df.columns:
+                    latest_ts = df["timestamp"].iloc[-1]
+                    if hasattr(latest_ts, "to_pydatetime"):
+                        latest_ts = latest_ts.to_pydatetime()
+                    if getattr(latest_ts, "tzinfo", None) is None:
+                        latest_ts = latest_ts.replace(tzinfo=UTC)
+                    ts_val = latest_ts.isoformat()
+                else:
+                    ts_val = datetime.now(UTC).isoformat()
+                fallback_signal.setdefault("timestamp", ts_val)
+                results.append(fallback_signal)
+                src = fallback_signal['signal_source']
+                st = fallback_signal['llm_status']
+                print(f"  -> {fallback_signal['signal']} (source={src}, llm_status={st})")
+                print(f"  AI temporarily unavailable for {symbol}: {e}")
+                time.sleep(sleep_seconds)
+                continue
+            except AIExecutionError as e:
+                print(f"  error analyzing {symbol}: {e}")
+                continue
+            except Exception as e:
+                print(f"  error analyzing {symbol}: {e}")
                 continue
 
-            technicals = summarize_technical(df)
-            signal = analyze(symbol, technicals, sentiment_note, market_name=market)
-            results.append(signal)
+        df_result = pd.DataFrame(results)
 
-            print(f"  -> {signal['signal']} (confidence: {signal['confidence']})")
-            time.sleep(sleep_seconds)
+    # Fail-safe production auto-logging
+    try:
+        auto_log_scanner_results(df_result, default_market_id=market)
+    except Exception as exc:
+        print(f"  [auto-log] Warning: failed to auto-log predictions: {exc}")
 
-        except (AIAuthenticationError, AIConfigurationError):
-            raise
-        except AIRateLimitError as e:
-            fallback_signal = _technical_fallback_signal(symbol, technicals)
-            results.append(fallback_signal)
-            print(
-                "  -> "
-                f"{fallback_signal['signal']} "
-                f"(source={fallback_signal['signal_source']}, llm_status={fallback_signal['llm_status']})"
-            )
-            print(f"  AI temporarily unavailable for {symbol}: {e}")
-            time.sleep(sleep_seconds)
-            continue
-        except AIExecutionError as e:
-            print(f"  error analyzing {symbol}: {e}")
-            continue
-        except Exception as e:
-            print(f"  error analyzing {symbol}: {e}")
-            continue
+    # Fail-safe production paper trading
+    try:
+        paper_market = "crypto:binance" if market == "crypto" else market
+        auto_paper_trade_scanner_results(df_result, default_market_id=paper_market)
+    except Exception as exc:
+        print(f"  [paper-trade] Warning: failed to process paper trades: {exc}")
 
-    return pd.DataFrame(results)
+    return df_result
 
 
 def save_results(

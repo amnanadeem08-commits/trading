@@ -76,3 +76,10 @@ class SignalValidationError(SignalEngineError):
         detail = message if not reasons else f"{message}: {'; '.join(reasons)}"
         super().__init__(detail, code="signal_validation_error")
         self.reasons = reasons
+
+
+class ScannerMappingError(SignalEngineError):
+    """Raised when mapping a legacy scanner dictionary to an ExplainableSignal fails."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="scanner_mapping_error")

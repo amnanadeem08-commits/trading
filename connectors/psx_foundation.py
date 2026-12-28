@@ -29,6 +29,9 @@ PSX_CURRENCY = "PKR"
 PSX_PROVIDER = "yahoo_finance"
 PSX_PROVIDER_SUFFIX = ".KA"
 PSX_TIMEZONE = "Asia/Karachi"
+PSX_SESSION_HOURS = "Mon-Fri 09:30-15:30 Asia/Karachi"
+PSX_SESSION_OPEN_TIME = time(9, 30, 0)
+PSX_SESSION_CLOSE_TIME = time(15, 30, 0)
 PSX_DEFAULT_TIMEFRAME = "1d"
 PSX_DEFAULT_PERIOD = "max"
 PSX_HISTORY_FIELDS = ("timestamp", "open", "high", "low", "close", "volume")
@@ -83,7 +86,7 @@ class PSXHistoricalDataResult(PlatformModel):
             market_id=self.instrument.market_id,
             asset_class=AssetClass.EQUITY,
             timezone=PSX_TIMEZONE,
-            session_hours="Mon-Fri 09:30-15:30 Asia/Karachi",
+            session_hours=PSX_SESSION_HOURS,
             tick_size=0.01,
             lot_size=1.0,
             min_order_size=1.0,
@@ -533,4 +536,106 @@ def fetch_psx_daily_history(
         start=start,
         end=end,
         limit=limit,
+    )
+
+
+class PSXMarketSessionResult(PlatformModel):
+    """Structured diagnostic result of PSX market session validation."""
+
+    is_open: bool
+    market_id: str
+    reason: str
+    local_time: datetime | None = None
+    session_open: str = "09:30"
+    session_close: str = "15:30"
+    timezone: str = PSX_TIMEZONE
+    message: str = Field(default="")
+
+    @property
+    def blocks_execution(self) -> bool:
+        """True when execution is forbidden outside market hours."""
+        return not self.is_open
+
+
+def validate_psx_session(
+    timestamp: datetime | None,
+    *,
+    market_id: str = PSX_MARKET_ID,
+    inclusive_close: bool = False,
+) -> PSXMarketSessionResult:
+    """Validate whether timestamp falls within permitted PSX trading session."""
+    if timestamp is None:
+        return PSXMarketSessionResult(
+            is_open=False,
+            market_id=market_id,
+            reason="missing_timestamp",
+            message="PSX session rejected: missing timestamp (fail closed)",
+        )
+
+    if not isinstance(timestamp, datetime):
+        return PSXMarketSessionResult(
+            is_open=False,
+            market_id=market_id,
+            reason="invalid_timestamp",
+            message=f"PSX session rejected: timestamp must be a datetime, got {type(timestamp).__name__}",
+        )
+
+    if timestamp.tzinfo is None or timestamp.tzinfo.utcoffset(timestamp) is None:
+        return PSXMarketSessionResult(
+            is_open=False,
+            market_id=market_id,
+            reason="naive_timestamp_rejected",
+            message="PSX session rejected: naive timestamp without timezone is not permitted (fail closed)",
+        )
+
+    local_dt = timestamp.astimezone(ZoneInfo(PSX_TIMEZONE))
+    weekday = local_dt.weekday()
+
+    if weekday == 5:
+        return PSXMarketSessionResult(
+            is_open=False,
+            market_id=market_id,
+            reason="weekend:saturday",
+            local_time=local_dt,
+            message=f"PSX session closed on Saturday ({local_dt.strftime('%Y-%m-%d %H:%M:%S %Z')})",
+        )
+    if weekday == 6:
+        return PSXMarketSessionResult(
+            is_open=False,
+            market_id=market_id,
+            reason="weekend:sunday",
+            local_time=local_dt,
+            message=f"PSX session closed on Sunday ({local_dt.strftime('%Y-%m-%d %H:%M:%S %Z')})",
+        )
+
+    local_time = local_dt.time()
+    if local_time < PSX_SESSION_OPEN_TIME:
+        return PSXMarketSessionResult(
+            is_open=False,
+            market_id=market_id,
+            reason="outside_session_hours:before_open",
+            local_time=local_dt,
+            message=f"PSX session closed: {local_time.strftime('%H:%M:%S')} is before session open (09:30:00 PKT)",
+        )
+
+    is_closed = (
+        local_time > PSX_SESSION_CLOSE_TIME
+        if inclusive_close
+        else local_time >= PSX_SESSION_CLOSE_TIME
+    )
+    if is_closed:
+        return PSXMarketSessionResult(
+            is_open=False,
+            market_id=market_id,
+            reason="outside_session_hours:at_or_after_close",
+            local_time=local_dt,
+            message=f"PSX session closed: {local_time.strftime('%H:%M:%S')} is at or after session close (15:30:00 PKT)",
+        )
+
+    return PSXMarketSessionResult(
+        is_open=True,
+        market_id=market_id,
+        reason="psx_session_open",
+        local_time=local_dt,
+        message=f"PSX session open ({local_dt.strftime('%Y-%m-%d %H:%M:%S %Z')})",
     )

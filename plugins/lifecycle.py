@@ -14,7 +14,7 @@ from plugins.exceptions import PluginStateError
 from plugins.plugin import BasePlugin
 from plugins.state import PluginState
 
-type LifecycleHandler = Callable[["PluginLifecycleEvent"], None]
+LifecycleHandler = Callable[["PluginLifecycleEvent"], None]
 
 INFRASTRUCTURE_MARKET_ID = "platform"
 INFRASTRUCTURE_SYMBOL_ID = "plugin"

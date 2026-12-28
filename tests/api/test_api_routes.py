@@ -71,7 +71,11 @@ def test_binance_portfolio_route(monkeypatch: pytest.MonkeyPatch) -> None:
             },
         },
     )
-    response = client.get("/api/binance/portfolio")
+    monkeypatch.setenv("API_AUTH_KEY", "test-api-key")
+    unauth_response = client.get("/api/binance/portfolio")
+    assert unauth_response.status_code == 401
+
+    response = client.get("/api/binance/portfolio", headers={"X-API-Key": "test-api-key"})
     assert response.status_code == 200
     assert response.json()["holdings"][0]["analysisSymbol"] == "BTCUSDT"
 

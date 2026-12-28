@@ -103,5 +103,5 @@ def _optional_float(value: float | str | int | bool | None) -> float | None:
         return None
     try:
         return float(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None

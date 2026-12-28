@@ -4,7 +4,40 @@
 
 | ID | Title | Status |
 |----|-------|--------|
-| none | none | idle |
+| None | Project closure complete; awaiting future maintenance authorization | Complete |
+
+## Sprint-019 — WTSE Historical Backtesting Simulation [COMPLETE]
+
+| ID | Task | Status |
+|----|------|--------|
+| TASK-WTSE-022 | WTSE Historical Backtesting Adapter, Multi-Factor Strategy Simulation & Campaign Validation | Complete |
+| TASK-WTSE-024 | Trading System Final Robustness, Online Read-Only Validation & Closure | Complete |
+
+## Sprint-018 — Regime-Specific Routing & Bearish Reversal Dip-Buyer Strategy [COMPLETE]
+
+| ID | Task | Status |
+|----|------|--------|
+| TASK-WTSE-019 | Regime-Specific Strategy Routing Refactor (Phase A) | Complete |
+| TASK-WTSE-020 | Bearish Reversal Dip-Buyer Strategy Contract & Unit Tests | Complete |
+| TASK-WTSE-023 | Bearish Reversal Dip-Buyer Strategy Runtime Registration & Integration Tests | Complete |
+
+## Sprint-017 — WTSE Prediction Logging Independence & Calibrated Forecast Attribution [COMPLETE]
+
+| ID | Task | Status |
+|----|------|--------|
+| TASK-WTSE-012 | WTSE Decoupled Prediction Logging & Calibrated Probability Attribution | Complete |
+
+## Sprint-016 — WTSE Controlled Forward Paper-Trading Observation Campaign & Live Validation [COMPLETE]
+
+| ID | Task | Status |
+|----|------|--------|
+| TASK-WTSE-011 | WTSE Controlled Forward Paper-Trading Observation Campaign & Live Validation | Complete |
+
+## Sprint-015 — WTSE Forward Paper-Trading Performance Validation & Empirical Benchmark Calibration [COMPLETE]
+
+| ID | Task | Status |
+|----|------|--------|
+| TASK-WTSE-010 | WTSE Forward Paper-Trading Performance Validation & Empirical Benchmark Calibration | Complete |
 
 ## Sprint-014 — WTSE Forward Paper-Trading Campaign & Empirical Scorecard Validation [COMPLETE]
 

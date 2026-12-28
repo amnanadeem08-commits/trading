@@ -23,6 +23,7 @@ class PositionLedgerEntry(PlatformModel):
     position_id: str = Field(min_length=1)
     symbol: str = Field(min_length=1)
     market: str = Field(min_length=1)
+    currency: str | None = None
     side: PaperOrderSide
     quantity: float = Field(gt=0.0)
     entry_price: float = Field(gt=0.0)
@@ -35,17 +36,28 @@ class PositionLedgerEntry(PlatformModel):
 
 
 class PnLLedgerEntry(PlatformModel):
-    """Append-only PnL ledger row."""
+    """Append-only PnL ledger row.
+
+    ``drawdown`` is an absolute currency amount, not a percentage or a signed value.
+    On complete valuations, ``drawdown = max(0, peak_equity - running_equity)``.
+    ``peak_equity`` stores the authoritative high-water mark for restart replay.
+
+    New rows always store ``peak_equity``. Legacy rows without it fall back to
+    ``running_equity + drawdown`` during replay. That fallback is not guaranteed
+    for incomplete valuations or short positions.
+    """
 
     trade_id: str = Field(min_length=1)
     position_id: str = Field(min_length=1)
     symbol: str = Field(min_length=1)
     market: str = Field(min_length=1)
+    currency: str | None = None
     realized_pnl: float = 0.0
     unrealized_pnl: float = 0.0
     commission: float = Field(ge=0.0)
     slippage: float = Field(ge=0.0)
     running_equity: float
     drawdown: float = Field(ge=0.0)
+    peak_equity: float | None = Field(default=None, gt=0.0)
     timestamp: UTCDateTime
     fill_id: str = Field(min_length=1)

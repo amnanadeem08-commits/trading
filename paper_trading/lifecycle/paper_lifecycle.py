@@ -74,6 +74,117 @@ class PaperTradingLifecycleService:
         self._audit_logger = audit_logger
         self._audit_reader = AuditReader(audit_logger.store)
 
+    def emit_fill_provisional(
+        self,
+        *,
+        signal: ExplainableSignal,
+        result: PaperFillResult,
+        transaction_id: str | None = None,
+        reason: str | None = None,
+        occurred_at: UTCDateTime | None = None,
+    ) -> None:
+        """Emit a provisional event before durable confirmation (never success)."""
+        occurred_at = occurred_at or result.fill.filled_at
+        ctx = _LifecycleContext(
+            session_id=result.session_id,
+            signal_id=result.signal_id,
+            symbol_id=result.symbol_id,
+            market_id=result.market_id,
+            timeframe=TIMEFRAME,
+            fill_id=result.fill.fill_id,
+        )
+        self._emit_stage(
+            ctx=ctx,
+            signal=signal,
+            event_stage="fill_provisional",
+            lifecycle_status="provisional",
+            occurred_at=occurred_at,
+            reason=reason or result.message,
+            extra_payload={
+                "fill_id": result.fill.fill_id,
+                "trade_id": result.fill.trade_id,
+                "order_request_id": result.fill.request_id,
+                "position_id": result.position_entry.position_id,
+                "decision": result.decision.value,
+            },
+            transaction_id=transaction_id,
+            transaction_outcome="provisional",
+        )
+
+    def emit_fill_failed(
+        self,
+        *,
+        signal: ExplainableSignal,
+        result: PaperFillResult,
+        transaction_id: str | None = None,
+        reason: str = "Transaction not committed",
+        occurred_at: UTCDateTime | None = None,
+    ) -> None:
+        """Emit a NOT_COMMITTED transaction failure (no success events)."""
+        occurred_at = occurred_at or result.fill.filled_at
+        ctx = _LifecycleContext(
+            session_id=result.session_id,
+            signal_id=result.signal_id,
+            symbol_id=result.symbol_id,
+            market_id=result.market_id,
+            timeframe=TIMEFRAME,
+            fill_id=result.fill.fill_id,
+        )
+        self._emit_stage(
+            ctx=ctx,
+            signal=signal,
+            event_stage="fill_failed",
+            lifecycle_status="failed",
+            occurred_at=occurred_at,
+            reason=reason,
+            extra_payload={
+                "fill_id": result.fill.fill_id,
+                "trade_id": result.fill.trade_id,
+                "order_request_id": result.fill.request_id,
+                "position_id": result.position_entry.position_id,
+                "decision": result.decision.value,
+            },
+            transaction_id=transaction_id,
+            transaction_outcome="not_committed",
+        )
+
+    def emit_fill_unresolved(
+        self,
+        *,
+        signal: ExplainableSignal,
+        result: PaperFillResult,
+        transaction_id: str | None = None,
+        reason: str = "Transaction outcome unresolved",
+        occurred_at: UTCDateTime | None = None,
+    ) -> None:
+        """Emit an UNKNOWN transaction, explicitly unresolved and never successful."""
+        occurred_at = occurred_at or result.fill.filled_at
+        ctx = _LifecycleContext(
+            session_id=result.session_id,
+            signal_id=result.signal_id,
+            symbol_id=result.symbol_id,
+            market_id=result.market_id,
+            timeframe=TIMEFRAME,
+            fill_id=result.fill.fill_id,
+        )
+        self._emit_stage(
+            ctx=ctx,
+            signal=signal,
+            event_stage="fill_unresolved",
+            lifecycle_status="unresolved",
+            occurred_at=occurred_at,
+            reason=reason,
+            extra_payload={
+                "fill_id": result.fill.fill_id,
+                "trade_id": result.fill.trade_id,
+                "order_request_id": result.fill.request_id,
+                "position_id": result.position_entry.position_id,
+                "decision": result.decision.value,
+            },
+            transaction_id=transaction_id,
+            transaction_outcome="unknown",
+        )
+
     def emit_fill_accepted(
         self,
         *,
@@ -81,8 +192,9 @@ class PaperTradingLifecycleService:
         result: PaperFillResult,
         reason: str | None = None,
         occurred_at: UTCDateTime | None = None,
+        transaction_id: str | None = None,
     ) -> None:
-        """Emit fill accepted + related position/PnL lifecycle outcomes."""
+        """Emit committed fill accepted + related position/PnL lifecycle outcomes."""
         occurred_at = occurred_at or result.fill.filled_at
         ctx = _LifecycleContext(
             session_id=result.session_id,
@@ -107,6 +219,8 @@ class PaperTradingLifecycleService:
                 "order_request_id": result.fill.request_id,
                 "decision": result.decision.value,
             },
+            transaction_id=transaction_id,
+            transaction_outcome="committed",
         )
 
         # Position lifecycle outcomes based on the append-only ledger row we just wrote.
@@ -126,6 +240,8 @@ class PaperTradingLifecycleService:
                     "entry_price": pos.entry_price,
                     "fill_price": pos.fill_price,
                 },
+                transaction_id=transaction_id,
+                transaction_outcome="committed",
             )
             if result.status.value == "partially_filled":
                 self._emit_stage(
@@ -140,6 +256,8 @@ class PaperTradingLifecycleService:
                         "side": pos.side.value,
                         "quantity": pos.quantity,
                     },
+                    transaction_id=transaction_id,
+                    transaction_outcome="committed",
                 )
         elif pos.status == PositionStatus.CLOSED:
             self._emit_stage(
@@ -156,6 +274,8 @@ class PaperTradingLifecycleService:
                     "entry_price": pos.entry_price,
                     "fill_price": pos.fill_price,
                 },
+                transaction_id=transaction_id,
+                transaction_outcome="committed",
             )
             self._emit_stage(
                 ctx=ctx,
@@ -171,6 +291,8 @@ class PaperTradingLifecycleService:
                     "commission": result.pnl_entry.commission,
                     "slippage": result.pnl_entry.slippage,
                 },
+                transaction_id=transaction_id,
+                transaction_outcome="committed",
             )
 
     def emit_fill_rejected(
@@ -256,6 +378,8 @@ class PaperTradingLifecycleService:
         occurred_at: UTCDateTime,
         reason: str,
         extra_payload: dict[str, object] | None = None,
+        transaction_id: str | None = None,
+        transaction_outcome: str | None = None,
     ) -> None:
         extra_payload = extra_payload or {}
         event_id = _deterministic_id(
@@ -288,6 +412,8 @@ class PaperTradingLifecycleService:
                 "signal_id": ctx.signal_id,
                 "fill_id": ctx.fill_id,
                 "lifecycle_status": lifecycle_status,
+                "transaction_id": transaction_id,
+                "transaction_outcome": transaction_outcome,
                 "reason": reason,
                 **extra_payload,
             },

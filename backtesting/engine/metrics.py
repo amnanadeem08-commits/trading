@@ -48,8 +48,11 @@ def compute_backtest_summary(
     breakeven = sum(1 for trade in closed if trade.outcome == BacktestTradeOutcome.BREAKEVEN)
 
     net_pnl = sum(trade.net_pnl for trade in closed)
+    gross_pnl = sum(trade.gross_pnl for trade in closed)
+    total_commission = sum(trade.commission for trade in closed)
+    total_slippage = sum(trade.slippage for trade in closed)
     total_fees = sum(trade.fees for trade in closed)
-    gross_pnl = net_pnl + sum(trade.commission for trade in closed)
+    unadjusted_gross_pnl = gross_pnl + total_slippage
 
     win_rate: float | None = None
     if closed:
@@ -92,6 +95,9 @@ def compute_backtest_summary(
         gross_pnl=gross_pnl,
         net_pnl=net_pnl,
         total_fees=total_fees,
+        total_commission=total_commission,
+        total_slippage=total_slippage,
+        unadjusted_gross_pnl=unadjusted_gross_pnl,
         average_return_pct=average_return_pct,
         profit_factor=profit_factor,
         max_drawdown=max_drawdown,

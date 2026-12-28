@@ -35,7 +35,7 @@ def generate_identity_model_bytes() -> bytes:
     output_info = helper.make_tensor_value_info("Y", TensorProto.FLOAT, [None, 1])
     node = helper.make_node("Identity", inputs=["X"], outputs=["Y"])
     graph = helper.make_graph([node], "identity", [input_info], [output_info])
-    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=10)
     onnx.checker.check_model(model)
     return model.SerializeToString()
 

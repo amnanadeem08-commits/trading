@@ -110,7 +110,7 @@ def evaluate_paper_risk_gate(
             verdict=None,
             risk_result=None,
             message=(
-                "Fail closed: no RiskVerdict or RiskResult supplied; " "simulated fill is blocked"
+                "Fail closed: no RiskVerdict or RiskResult supplied; simulated fill is blocked"
             ),
         )
 

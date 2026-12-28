@@ -16,6 +16,26 @@ from paper_trading.exceptions import PaperMappingError
 _PRICE_KEYS: tuple[str, ...] = ("close", "price", "reference_price", "last")
 
 
+def resolve_quote_currency(symbol: str, market: str) -> str:
+    sym = symbol.strip().upper()
+    m = market.strip().lower().split(":")[0]
+    if m == "psx" or sym.endswith(".KA") or sym.endswith(".PSX") or sym.endswith("/PKR"):
+        return "PKR"
+    if "/" in sym:
+        return sym.split("/")[-1]
+    if sym.endswith("USDT"):
+        return "USDT"
+    if sym.endswith("BUSD"):
+        return "BUSD"
+    if sym.endswith("USDC"):
+        return "USDC"
+    if sym.endswith("USD"):
+        return "USD"
+    if m == "crypto":
+        return "USDT"
+    return "USD"
+
+
 def _side_from_decision(decision: DecisionState) -> PaperOrderSide:
     if decision == DecisionState.BUY:
         return PaperOrderSide.BUY
@@ -110,6 +130,7 @@ def map_signal_to_paper_order(
         signal_id=signal.signal_id,
         symbol_id=signal.symbol_id,
         market_id=signal.market_id,
+        quote_currency=resolve_quote_currency(signal.symbol_id, signal.market_id),
         side=side,
         decision=signal.decision,
         decision_source=signal.decision_source,

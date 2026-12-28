@@ -1,0 +1,64 @@
+{
+  "as_of": "2026-11-10T06:40:42.875646+00:00",
+  "execute_paper_trades": true,
+  "auto_log_predictions": true,
+  "total_evaluated": 2,
+  "directional_decisions": 0,
+  "executed_trades": 0,
+  "skipped_trades": 2,
+  "rejected_trades": 0,
+  "outcomes": [
+    {
+      "symbol": "BTC/USDT",
+      "market": "binance_spot",
+      "decision_id": "wtse-05fa4f11a98a",
+      "decision_state": "HOLD",
+      "regime": "SIDEWAYS",
+      "confidence": 0.663,
+      "strategy_id": "strategy-8675325298d791d5",
+      "strategy_name": "EMA Crossover with RSI Confirmation",
+      "data_quality_ok": true,
+      "risk_verdict": "n/a",
+      "paper_executed": false,
+      "paper_status": "SKIPPED_NON_DIRECTIONAL",
+      "order_id": null,
+      "fill_id": null,
+      "fill_price": null,
+      "reasons": [
+        "Decision state HOLD is non-directional."
+      ],
+      "predictions_logged": false,
+      "prediction_ids": []
+    },
+    {
+      "symbol": "ETH/USDT",
+      "market": "binance_spot",
+      "decision_id": "wtse-ad083331f6bc",
+      "decision_state": "WAIT",
+      "regime": "UNCERTAIN",
+      "confidence": 0.0,
+      "strategy_id": null,
+      "strategy_name": null,
+      "data_quality_ok": true,
+      "risk_verdict": "n/a",
+      "paper_executed": false,
+      "paper_status": "SKIPPED_NON_DIRECTIONAL",
+      "order_id": null,
+      "fill_id": null,
+      "fill_price": null,
+      "reasons": [
+        "Decision state WAIT is non-directional."
+      ],
+      "predictions_logged": false,
+      "prediction_ids": []
+    }
+  ],
+  "strategy_performance": {
+    "strategies": [],
+    "unattributed": null,
+    "total_trades": 0,
+    "net_realized_pnl": 0.0,
+    "total_fees_and_costs": 0.0
+  },
+  "scorecard_summary": null
+}

@@ -69,14 +69,14 @@ def sync(dry_run: bool = False) -> None:
             signal_status = "Awaiting next task open"
     elif active.upper().startswith("PAPER-PLAN"):
         signal_status = "V1.0 accepted; paper trading planning in progress"
-    elif active.upper().startswith("PAPER-"):
+    elif active.upper().startswith("PAPER-") or active.upper().startswith("TASK-PAPER-"):
         signal_status = f"V1.0 accepted; paper trading implementation ({active})"
     elif active.upper().startswith("BACKTEST-"):
         signal_status = f"V1.0 accepted; backtesting implementation ({active})"
-    elif active.upper().startswith("VALIDATION-"):
+    elif active.upper().startswith("VALIDATION-") or active.upper().startswith("TASK-VALIDATION-"):
         signal_status = f"V1.0 accepted; prediction validation implementation ({active})"
-    elif active.upper().startswith("STRATEGY-"):
-        signal_status = f"V1.0 accepted; strategy builder implementation ({active})"
+    elif active.upper().startswith("STRATEGY-") or active.upper().startswith("TASK-WTSE-") or active.upper().startswith("WTSE-"):
+        signal_status = f"V1.0 accepted; strategy engine foundation implementation ({active})"
     elif active.upper().startswith("PORTFOLIO-"):
         signal_status = f"V1.0 accepted; portfolio analysis implementation ({active})"
     elif active.upper().startswith("SIG-PLAN"):

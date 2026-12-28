@@ -1,4 +1,4 @@
-﻿"""
+"""
 LLM-backed trading analysis.
 
 Supported providers:

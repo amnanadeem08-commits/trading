@@ -8,7 +8,7 @@ from threading import RLock
 from health.models import ComponentHealth, DependencyStatus, HealthState
 from models.common import ContractViolationError
 
-type HealthCheckFn = Callable[[], tuple[HealthState, str]]
+HealthCheckFn = Callable[[], tuple[HealthState, str]]
 
 
 class HealthComponent:

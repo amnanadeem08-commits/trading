@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from pydantic import Field
 
-from models.common import PlatformModel
+from models.common import PlatformModel, UTCDateTime
 
 
 class StrategyOutcome(StrEnum):
@@ -28,8 +28,18 @@ class PositionSide(StrEnum):
 class PositionContext(PlatformModel):
     """Minimal context required to authorize EXIT evaluation."""
 
-    side: PositionSide
+    side: PositionSide = PositionSide.LONG
     entry_price: float = Field(gt=0.0)
+    position_id: str | None = None
+    quantity: float = Field(default=1.0, gt=0.0)
+    entry_at: UTCDateTime | None = None
+    entry_time: UTCDateTime | None = None
+    current_unrealized_pnl: float = 0.0
+    highest_price: float | None = None
+
+    @property
+    def unrealized_pnl(self) -> float:
+        return self.current_unrealized_pnl
 
 
 class RuleTrace(PlatformModel):

@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from signal_engine.adapters import (
+    auto_log_scanner_results,
+    map_scanner_batch,
+    map_scanner_dict,
+)
 from signal_engine.assembly.assembler import SignalAssembler
 from signal_engine.candidates import DirectionCandidate
 from signal_engine.contracts.assembly_request import SignalAssemblyRequest
 from signal_engine.exceptions import (
+    ScannerMappingError,
     SignalAssemblyError,
     SignalEngineError,
     SignalIntakeError,
@@ -85,19 +91,32 @@ from signal_engine.rules import (
     apply_candidate,
     closes_from_frames,
 )
-from signal_engine.validation import SignalValidationResult, SignalValidator
+from signal_engine.validation import (
+    DEFAULT_VALIDATION_HORIZONS,
+    HorizonConfig,
+    PredictionEvaluationRunner,
+    PredictionValidationListener,
+    SignalValidationResult,
+    SignalValidator,
+    bridge_signal_to_predictions,
+)
 
 __all__ = [
+    "DEFAULT_VALIDATION_HORIZONS",
     "CandidateRule",
     "DirectionCandidate",
     "FeatureIntakePayload",
+    "HorizonConfig",
     "IndicatorComputationError",
     "LLMInsightProvider",
     "MACDResult",
     "MLPredictionProvider",
     "MarketIntakeFrame",
+    "PredictionEvaluationRunner",
+    "PredictionValidationListener",
     "RSIMACDRule",
     "RiskBindingProvider",
+    "ScannerMappingError",
     "SignalAssembler",
     "SignalAssemblyError",
     "SignalAssemblyRequest",
@@ -131,6 +150,8 @@ __all__ = [
     "attach_risk_assessment",
     "attach_risk_bindings",
     "attach_risk_bindings_from_provider",
+    "auto_log_scanner_results",
+    "bridge_signal_to_predictions",
     "build_invalidation_rule",
     "build_risk_assessment",
     "closes_from_frames",
@@ -150,6 +171,8 @@ __all__ = [
     "invalidation_from_structure",
     "llm_insight_from_llm_response",
     "llm_insight_from_parts",
+    "map_scanner_batch",
+    "map_scanner_dict",
     "market_intake_from_candle",
     "market_intake_from_record",
     "ml_prediction_from_inference_response",

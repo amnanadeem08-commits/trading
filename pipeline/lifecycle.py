@@ -12,7 +12,7 @@ from models.events import DomainEvent, EventType
 from pipeline.context import PipelineContext
 from pipeline.request import PipelineRequest
 
-type LifecycleHandler = Callable[["PipelineLifecycleEvent"], None]
+LifecycleHandler = Callable[["PipelineLifecycleEvent"], None]
 
 INFRASTRUCTURE_MARKET_ID = "platform"
 INFRASTRUCTURE_SYMBOL_ID = "pipeline"

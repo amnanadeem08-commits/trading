@@ -6,6 +6,7 @@ import math
 from collections.abc import Sequence
 
 from market_data.models.candle import Candle
+from models.market import is_market_compatible
 from strategy_builder.contracts import (
     ComparisonOperator,
     ComparisonRule,
@@ -182,7 +183,7 @@ class StrategyEvaluator:
     ) -> None:
         if not strategy.enabled:
             raise StrategyValidationError("strategy is disabled")
-        if market != strategy.market:
+        if not is_market_compatible(market, strategy.market):
             raise StrategyValidationError(f"strategy does not support market {market}")
         if timeframe not in strategy.supported_timeframes:
             raise StrategyValidationError(f"strategy does not support timeframe {timeframe}")

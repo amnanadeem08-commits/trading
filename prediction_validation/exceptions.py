@@ -36,3 +36,10 @@ class PredictionImmutableError(PredictionValidationError):
             code="prediction_immutable",
         )
         self.prediction_id = prediction_id
+
+
+class PredictionValidationStorageLockError(PredictionValidationError):
+    """Raised when acquiring the cross-process storage lock times out."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="storage_lock_timeout")

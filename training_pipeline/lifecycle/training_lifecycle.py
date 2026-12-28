@@ -15,7 +15,7 @@ from metrics.registry import MetricRegistry
 from models.common import PlatformModel, UTCDateTime, utc_now
 from models.events import DomainEvent, EventType
 
-type LifecycleHandler = Callable[["TrainingLifecycleEvent"], None]
+LifecycleHandler = Callable[["TrainingLifecycleEvent"], None]
 
 INFRASTRUCTURE_SCOPE_ID = "platform"
 INFRASTRUCTURE_ENTITY_ID = "training_pipeline"

@@ -29,7 +29,7 @@ from ml_engine_plugins.plugin import MLPlugin
 from ml_runtime.execution.model_executor import ModelExecutor
 from ml_runtime.runtime.ml_runtime import MLRuntime
 
-type ExecutorRegistrationCallback = Callable[
+ExecutorRegistrationCallback = Callable[
     [ModelExecutor, str, str, tuple[str, ...]],
     None,
 ]

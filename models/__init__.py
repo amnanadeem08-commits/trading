@@ -13,6 +13,10 @@ from models.events import (
 )
 from models.features import FeatureSet, FeatureSnapshot, IndicatorSnapshot, TechnicalProfile
 from models.market import (
+    CANONICAL_MARKET_CRYPTO_BINANCE,
+    CANONICAL_MARKET_PMEX,
+    CANONICAL_MARKET_PSX,
+    CANONICAL_MARKETS,
     AssetClass,
     HealthStatus,
     MarketMetadata,
@@ -21,6 +25,8 @@ from models.market import (
     RawMarketRecord,
     Symbol,
     SymbolFilter,
+    is_market_compatible,
+    normalize_market_id,
 )
 from models.order import NormalizedOrder, OrderRequest, OrderSide, OrderStatus, OrderType
 from models.portfolio import PortfolioState
@@ -31,6 +37,10 @@ from models.signal import ExplainableSignal, InvalidationRule, Provenance
 from models.validation import ValidationOutcome
 
 __all__ = [
+    "CANONICAL_MARKET_CRYPTO_BINANCE",
+    "CANONICAL_MARKET_PMEX",
+    "CANONICAL_MARKET_PSX",
+    "CANONICAL_MARKETS",
     "AssetClass",
     "AuditRecord",
     "DecisionCreatedEvent",
@@ -74,4 +84,6 @@ __all__ = [
     "ValidationCompletedEvent",
     "ValidationOutcome",
     "VersionInfo",
+    "is_market_compatible",
+    "normalize_market_id",
 ]

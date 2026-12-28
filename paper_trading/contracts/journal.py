@@ -47,6 +47,7 @@ class PaperJournalEntry(PlatformModel):
     trade_id: str | None = None
     symbol_id: str = Field(min_length=1)
     market_id: str = Field(min_length=1)
+    currency: str | None = None
     timeframe: str = Field(min_length=1)
     direction: DecisionState
     side: PaperOrderSide | None = None

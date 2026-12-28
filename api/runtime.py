@@ -772,6 +772,7 @@ def get_shared_wtse_engine() -> Any:
             WinningTraderEngine,
         )
         from strategy_builder.examples import (
+            bearish_reversal_dip_buyer_strategy,
             bollinger_mean_reversion_strategy,
             ema_crossover_rsi_strategy,
             macd_volume_confirmation_strategy,
@@ -779,20 +780,35 @@ def get_shared_wtse_engine() -> Any:
 
         ml = ConcreteMLPredictionProvider()
         nlp = ConcreteNLPSentimentProvider()
-        strategies = [
-            ema_crossover_rsi_strategy(),
-            macd_volume_confirmation_strategy(),
-            bollinger_mean_reversion_strategy(),
-        ]
+        strat_ema = ema_crossover_rsi_strategy()
+        strat_macd = macd_volume_confirmation_strategy()
+        strat_bb = bollinger_mean_reversion_strategy()
+        strat_bearish = bearish_reversal_dip_buyer_strategy(market="binance_spot")
+
         _SHARED_WTSE_ENGINE = WinningTraderEngine(
             ml_provider=ml,
             nlp_provider=nlp,
         )
-        for s in strategies:
-            _SHARED_WTSE_ENGINE.register_strategy(
-                s,
-                regimes=["BULLISH", "BEARISH", "SIDEWAYS", "BREAKOUT", "HIGH_VOLATILITY"],
-            )
+        # Sprint-018 Phase A: Explicit Regime-Specific Routing Matrix
+        # Trend / momentum strategies routed to BULLISH and BREAKOUT
+        _SHARED_WTSE_ENGINE.register_strategy(
+            strat_ema,
+            regimes=["BULLISH", "BREAKOUT"],
+        )
+        _SHARED_WTSE_ENGINE.register_strategy(
+            strat_macd,
+            regimes=["BULLISH", "BREAKOUT"],
+        )
+        # Range / mean-reversion strategies routed to SIDEWAYS
+        _SHARED_WTSE_ENGINE.register_strategy(
+            strat_bb,
+            regimes=["SIDEWAYS"],
+        )
+        # Sprint-018 Phase C (TASK-WTSE-023): Bearish dip-buyer routed strictly to BEARISH
+        _SHARED_WTSE_ENGINE.register_strategy(
+            strat_bearish,
+            regimes=["BEARISH"],
+        )
     return _SHARED_WTSE_ENGINE
 
 
@@ -958,6 +974,10 @@ def get_wtse_analyze_payload(request_data: dict[str, Any]) -> SnapshotEnvelope:
             as_of=as_of,
         )
 
+    from winning_trader.adapters.paper_trading import load_current_position_for_engine
+
+    current_position = load_current_position_for_engine(symbol, market)
+
     # Market fail-closed gate
     if market.strip().lower() == "pmex":
         reason_msg = "PMEX market data and execution are unsupported (fail-closed)."
@@ -1014,6 +1034,7 @@ def get_wtse_analyze_payload(request_data: dict[str, Any]) -> SnapshotEnvelope:
                 headlines=headlines,
                 as_of=as_of,
                 available_capital=capital,
+                current_position=current_position,
             )
     else:
         decision = engine.analyze(
@@ -1024,6 +1045,7 @@ def get_wtse_analyze_payload(request_data: dict[str, Any]) -> SnapshotEnvelope:
             headlines=headlines,
             as_of=as_of,
             available_capital=capital,
+            current_position=current_position,
         )
 
     ranked_candidates = []

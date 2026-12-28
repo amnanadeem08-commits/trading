@@ -42,10 +42,12 @@ from winning_trader.adapters.paper_trading import (
     WTSEPaperTradeResult,
     WTSEPaperTradeStatus,
     auto_paper_trade_wtse_decision,
+    load_current_position_for_engine,
 )
 from winning_trader.contracts.decision import WTSEDecision
 from winning_trader.engine.winning_trader_engine import WinningTraderEngine
 from winning_trader.regime.regime_state import MarketRegime
+from winning_trader.reporting.prediction_logging import log_wtse_directional_predictions
 from winning_trader.reporting.strategy_performance import (
     MultiStrategyPerformanceReport,
     compute_strategy_performance_summary,
@@ -81,6 +83,8 @@ class SymbolExecutionOutcome:
     fill_id: str | None = None
     fill_price: float | None = None
     reasons: tuple[str, ...] = ()
+    predictions_logged: bool = False
+    prediction_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -239,6 +243,7 @@ def run_forward_campaign_batch(
             )
         # 4. Analyze via Engine
         else:
+            current_position = load_current_position_for_engine(sym, mkt, store=p_store)
             dec = resolved_engine.analyze(
                 symbol=sym,
                 market=mkt,
@@ -246,13 +251,27 @@ def run_forward_campaign_batch(
                 timeframe=timeframe,
                 as_of=eval_as_of,
                 available_capital=available_capital,
+                current_position=current_position,
             )
 
         is_directional = dec.decision_state in {DecisionState.BUY, DecisionState.SELL}
         if is_directional:
             directional_count += 1
 
-        # 5. Paper execution if opted-in
+        # 5. Independent Prediction Validation Logging (TASK-WTSE-012)
+        # Decoupled from paper-trade execution: logs whenever a verified directional forecast exists.
+        pred_logged = False
+        pred_ids: tuple[str, ...] = ()
+        if auto_log_predictions and v_store is not None:
+            pred_res = log_wtse_directional_predictions(
+                dec,
+                store=v_store,
+                timeframe=timeframe,
+            )
+            pred_logged = pred_res.logged
+            pred_ids = pred_res.prediction_ids
+
+        # 6. Paper execution if opted-in
         paper_executed = False
         paper_status = "DRY_RUN_ONLY"
         order_id = None
@@ -266,7 +285,7 @@ def run_forward_campaign_batch(
                 store=p_store,
                 settings=settings,
                 enabled=True,
-                auto_log_predictions=auto_log_predictions,
+                auto_log_predictions=False,
                 prediction_store=v_store,
             )
             paper_executed = pt_res.executed
@@ -302,6 +321,8 @@ def run_forward_campaign_batch(
                 fill_id=fill_id,
                 fill_price=fill_price,
                 reasons=reasons,
+                predictions_logged=pred_logged,
+                prediction_ids=pred_ids,
             )
         )
 

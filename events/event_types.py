@@ -15,7 +15,7 @@ from models.events import (
     ValidationCompletedEvent,
 )
 
-type EventHandler = Callable[[DomainEvent], None]
+EventHandler = Callable[[DomainEvent], None]
 
 __all__ = [
     "AuditRecord",

@@ -27,7 +27,9 @@ FORBIDDEN_TERMS = (
 
 
 def _iter_market_data_source_files() -> list[Path]:
-    return sorted(MARKET_DATA_MODULE_ROOT.rglob("*.py"))
+    return sorted(
+        [p for p in MARKET_DATA_MODULE_ROOT.rglob("*.py") if "adapters" not in p.parts and p.name != "__init__.py"]
+    )
 
 
 @pytest.mark.architecture

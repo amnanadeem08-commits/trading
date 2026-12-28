@@ -62,3 +62,4 @@ class BacktestTradeResult(PlatformModel):
     entry_bar_index: int = Field(ge=0)
     exit_bar_index: int | None = Field(default=None, ge=0)
     exit_reason: str | None = None
+    target_price_source: str | None = None

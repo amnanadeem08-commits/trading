@@ -118,7 +118,7 @@ class DecisionOrchestrator:
             )
             self._engines.set_state(engine_id, DecisionState.COMPLETED)
             return merged
-        except DecisionNotFoundError, PolicyNotFoundError:
+        except (DecisionNotFoundError, PolicyNotFoundError):
             raise
         except Exception as error:
             self._engines.set_state(engine_id, DecisionState.FAILED)

@@ -11,7 +11,7 @@ from models.common import PlatformModel, UTCDateTime, utc_now
 from models.events import DomainEvent, EventType
 from pipeline.context import PipelineContext
 
-type LifecycleHandler = Callable[["MLLifecycleEvent"], None]
+LifecycleHandler = Callable[["MLLifecycleEvent"], None]
 
 INFRASTRUCTURE_SCOPE_ID = "platform"
 INFRASTRUCTURE_ENTITY_ID = "ml"

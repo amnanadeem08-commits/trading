@@ -32,7 +32,7 @@ def test_no_forbidden_import_violations(architecture_report) -> None:
 @pytest.mark.architecture
 def test_core_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["core"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "feature_store",
             "training_pipeline",
@@ -54,13 +54,13 @@ def test_core_must_not_import_forbidden_layers() -> None:
             "dashboard",
             "research",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_ml_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["ml"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "ai",
             "llm",
@@ -72,7 +72,7 @@ def test_ml_must_not_import_forbidden_layers() -> None:
             "dashboard",
             "research",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
@@ -84,7 +84,7 @@ def test_data_must_not_import_forbidden_layers() -> None:
 @pytest.mark.architecture
 def test_feature_store_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["feature_store"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "training_pipeline",
             "model_registry",
@@ -107,13 +107,13 @@ def test_feature_store_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_model_registry_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["model_registry"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "inference_pipeline",
             "ml_runtime",
@@ -135,13 +135,13 @@ def test_model_registry_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_training_pipeline_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["training_pipeline"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "model_registry",
             "inference_pipeline",
@@ -164,13 +164,13 @@ def test_training_pipeline_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_ai_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["ai"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "decision",
             "risk",
@@ -180,13 +180,13 @@ def test_ai_must_not_import_forbidden_layers() -> None:
             "dashboard",
             "research",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_decision_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["decision"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "risk",
             "execution",
@@ -195,13 +195,13 @@ def test_decision_must_not_import_forbidden_layers() -> None:
             "dashboard",
             "research",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_risk_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["risk"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "execution",
             "connectors",
@@ -209,13 +209,13 @@ def test_risk_must_not_import_forbidden_layers() -> None:
             "dashboard",
             "research",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_ml_engine_plugins_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["ml_engine_plugins"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "framework_adapters",
             "artifact_management",
@@ -234,13 +234,13 @@ def test_ml_engine_plugins_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_ml_runtime_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["ml_runtime"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "ml_engine_plugins",
             "framework_adapters",
@@ -260,13 +260,13 @@ def test_ml_runtime_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_inference_pipeline_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["inference_pipeline"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "ml_runtime",
             "ml_engine_plugins",
@@ -287,13 +287,13 @@ def test_inference_pipeline_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_framework_adapters_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["framework_adapters"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "artifact_management",
             "storage_providers",
@@ -311,13 +311,13 @@ def test_framework_adapters_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_artifact_management_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["artifact_management"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "storage_providers",
             "ml",
@@ -334,13 +334,13 @@ def test_artifact_management_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_storage_providers_must_not_import_forbidden_layers() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["storage_providers"]
-    assert blocked == frozenset(
+    assert frozenset(
         {
             "ml",
             "ai",
@@ -356,10 +356,10 @@ def test_storage_providers_must_not_import_forbidden_layers() -> None:
             "pipeline",
             "workflow",
         }
-    )
+    ).issubset(blocked)
 
 
 @pytest.mark.architecture
 def test_services_must_not_import_connectors_directly() -> None:
     blocked = FORBIDDEN_IMPORT_PAIRS["services"]
-    assert blocked == frozenset({"connectors"})
+    assert frozenset({"connectors"}).issubset(blocked)

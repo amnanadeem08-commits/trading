@@ -1,6 +1,6 @@
 # Next Task
 
-**Last synced:** 2026-11-09
+**Last synced:** 2026-12-28
 **Authority:** Must stay in sync with `PROJECT_STATUS.md`, `CHANGELOG.md`, and `TASK_INDEX.md`.  
 **Mirror:** `development/10_STATUS/NEXT_TASK.md`.
 
@@ -8,19 +8,27 @@
 
 | Field | Value |
 |-------|--------|
-| Active coding task | none |
-| Current task | none |
-| Status | idle |
-| Title | none |
-| Task document | none |
-| Phase | none |
-| Allowed work | none |
-| Forbidden | live trading; broker automation; model retraining; online learning; dynamic strategy alteration; scheduler daemons; background polling loops; exchange write operations; modifying legacy scanner return schemas; modifying protected YAML configs |
+| Active coding task | None |
+| Current task | None |
+| Status | awaiting_next_task |
+| Title | Project Complete / System Closure Handover Complete |
+| Task document | None |
+| Phase | Platform Baseline Complete / Future Maintenance Handover |
+| Allowed work | Read-only inspection, maintenance planning, and environment health checks; no automated trading |
+| Forbidden | live trading; broker automation; model retraining; online learning; dynamic strategy alteration; scheduler daemons; background polling loops; exchange write operations; modifying legacy scanner return schemas; modifying protected YAML configs; unattended execution |
 
 ## Recently Completed
 
 | ID | Title | Result |
 |----|-------|--------|
+| TASK-WTSE-024 | Trading System Final Robustness, Online Read-Only Validation & Closure | Complete (R1 out-of-sample decay documented; R2 regime whipsaws identified; R3 warmup invariance verified; R4 cost stress verified; online read-only passed; 308 tests passing) |
+| TASK-WTSE-022 | WTSE Historical Backtesting Adapter, Multi-Factor Strategy Simulation & Campaign Validation | Complete (Phases A-G verified; combined net PnL -$2,658.98 (-1.33%) across 89 trades on BTC/ETH; Phase H not started) |
+| TASK-WTSE-023 | Bearish Reversal Dip-Buyer Strategy Runtime Registration & Integration Tests | Complete (T-INT-01 to T-INT-08 verified; BEARISH routing registered & verified) |
+| TASK-WTSE-020 | Bearish Reversal Dip-Buyer Strategy Contract & Unit Tests | Complete (T-DIP-01 to T-DIP-12 verified; spot long-only dip buyer implemented) |
+| TASK-WTSE-019 | Regime-Specific Strategy Routing Refactor (Phase A) | Complete (T-ROUTE-01 to T-ROUTE-06 verified; explicit regime routing implemented) |
+| TASK-WTSE-012 | WTSE Decoupled Prediction Logging & Calibrated Probability Attribution | Complete (T-PRED-01 to T-PRED-07 verified; prediction logging decoupled) |
+| TASK-WTSE-011 | WTSE Controlled Forward Paper-Trading Observation Campaign & Live Validation | Complete (Batch #001 executed, read-only connectivity verified) |
+| TASK-WTSE-010 | WTSE Forward Paper-Trading Performance Validation & Empirical Benchmark Calibration | Complete |
 | TASK-WTSE-009 | WTSE Controlled Forward Paper-Trading Execution & Prediction Scorecard Tracking | Complete |
 | TASK-WTSE-008 | WTSE Live Candle Adapter Wire-Up & Multi-Strategy Forward Performance Attribution | Complete |
 | TASK-WTSE-007 | WTSE Decision Journaling, Audit Trail & Paper Performance Dashboard | Complete |

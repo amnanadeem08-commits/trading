@@ -94,6 +94,21 @@ class PaperTradingSettings(PlatformModel):
     fill_fraction: float = Field(gt=0.0, le=1.0, default=1.0)
     initial_cash: float = Field(gt=0.0, default=100_000.0)
     default_quantity: float = Field(gt=0.0, default=1.0)
+    price_freshness_psx_seconds: float = Field(
+        gt=0.0,
+        default=900.0,
+        description="Engineering default price freshness TTL for PSX equity (15 minutes).",
+    )
+    price_freshness_crypto_seconds: float = Field(
+        gt=0.0,
+        default=300.0,
+        description="Engineering default price freshness TTL for Crypto Spot (5 minutes).",
+    )
+    price_freshness_default_seconds: float = Field(
+        gt=0.0,
+        default=300.0,
+        description="Default fallback price freshness TTL for unconfigured markets (5 minutes).",
+    )
 
 
 class PortfolioSyncSettings(PlatformModel):
@@ -128,7 +143,7 @@ def _load_portfolio_sync_config() -> dict[str, Any]:
         payload = load_yaml_config("portfolio_sync.yaml")
         raw_settings = payload.get("portfolio_sync", {})
         validated = PortfolioSyncSettings.model_validate(raw_settings)
-    except ConfigurationError, OSError, TypeError, ValidationError, yaml.YAMLError:
+    except (ConfigurationError, OSError, TypeError, ValidationError, yaml.YAMLError):
         return {}
     return {"portfolio_sync": validated.model_dump(mode="python")}
 
@@ -146,6 +161,7 @@ class FeatureFlagSettings(PlatformModel):
     live_trading_enabled: bool = False
     pmex_enabled: bool = False
     experimental_mode: bool = False
+    paper_trading_enabled: bool = False
 
 
 class MarketEntry(PlatformModel):

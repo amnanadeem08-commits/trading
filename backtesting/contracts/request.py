@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import Field, model_validator
+from typing import Any
+
+from pydantic import ConfigDict, Field, model_validator
 
 from backtesting.contracts.config import BacktestConfig
 from market_data.models.candle import Candle
@@ -12,6 +14,13 @@ from models.common import PlatformModel
 class BacktestRequest(PlatformModel):
     """Input for a deterministic single-symbol backtest replay."""
 
+    model_config = ConfigDict(
+        frozen=True,
+        strict=False,
+        extra="forbid",
+        arbitrary_types_allowed=True,
+    )
+
     symbol_id: str = Field(min_length=1)
     market_id: str = Field(min_length=1)
     timeframe: str = Field(min_length=1)
@@ -19,6 +28,8 @@ class BacktestRequest(PlatformModel):
     config: BacktestConfig = Field(default_factory=BacktestConfig)
     run_id: str | None = None
     strategy_version: str = Field(min_length=1, default="1.0.0")
+    strategy_definition: Any | None = None
+    strategy_evaluator: Any | None = None
 
     @model_validator(mode="after")
     def validate_candles(self) -> BacktestRequest:

@@ -6,9 +6,11 @@ into the certified V1.2 paper trading subsystem and optional prediction validati
 
 from __future__ import annotations
 
-from enum import Enum
+import contextlib
 import logging
 import os
+import uuid
+from enum import Enum
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -24,12 +26,24 @@ from paper_trading.contracts.paper_fill import PaperFillResult
 from paper_trading.contracts.paper_order import PaperOrderSide
 from paper_trading.contracts.portfolio import PaperPortfolioState
 from paper_trading.exceptions import (
+    PaperDuplicateOpenPositionError,
     PaperInsufficientCashError,
     PaperIntegrityError,
     PaperMappingError,
     PaperMarketSessionClosedError,
     PaperOrchestrationError,
+    PaperQuarantinePersistenceError,
     PaperRiskRejectedError,
+    PaperTransactionError,
+    PaperTransactionQuarantineError,
+    TransactionOutcome,
+)
+from paper_trading.execution_scope import (
+    EXECUTION_SCOPE_MARKET,
+    canonical_position_key,
+    is_execution_market_allowed,
+    resolve_execution_market,
+    resolve_paper_storage_dir,
 )
 from paper_trading.fill.executor import SimulatedFillExecutor
 from paper_trading.ledger.pnl_ledger import PnLLedger
@@ -52,6 +66,7 @@ from signal_engine.validation.prediction_bridge import (
 )
 from winning_trader.adapters.backtesting import wtse_decision_to_signal
 from winning_trader.contracts.decision import WTSEDecision
+from winning_trader.reporting.prediction_logging import log_wtse_directional_predictions
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +82,8 @@ class WTSEPaperTradeStatus(str, Enum):
     SKIPPED_MARKET_CLOSED = "SKIPPED_MARKET_CLOSED"
     SKIPPED_PMEX_UNSUPPORTED = "SKIPPED_PMEX_UNSUPPORTED"
     SKIPPED_NO_OPEN_POSITION = "SKIPPED_NO_OPEN_POSITION"
+    REJECTED_DUPLICATE_POSITION = "REJECTED_DUPLICATE_POSITION"
+    REJECTED_EXECUTION_SCOPE = "REJECTED_EXECUTION_SCOPE"
     REJECTED_RISK = "REJECTED_RISK"
     REJECTED_INSUFFICIENT_CASH = "REJECTED_INSUFFICIENT_CASH"
     REJECTED_MAPPING = "REJECTED_MAPPING"
@@ -189,8 +206,25 @@ def auto_paper_trade_wtse_decision(
             reasons=("PMEX paper trading is unsupported in spot execution.",),
         )
 
+    is_exit_decision = decision.decision_state in {
+        DecisionState.SELL,
+        DecisionState.FULL_EXIT,
+    }
+
     # 3. Directional Eligibility Check
-    if decision.decision_state not in {DecisionState.BUY, DecisionState.SELL}:
+    if decision.decision_state == DecisionState.PARTIAL_EXIT:
+        return WTSEPaperTradeResult(
+            decision_id=decision.decision_id,
+            symbol=symbol,
+            market=market,
+            status=WTSEPaperTradeStatus.SKIPPED_NON_DIRECTIONAL,
+            reasons=("PARTIAL_EXIT is unsupported; use a full exit from the ledger open quantity.",),
+        )
+    if decision.decision_state not in {
+        DecisionState.BUY,
+        DecisionState.SELL,
+        DecisionState.FULL_EXIT,
+    }:
         return WTSEPaperTradeResult(
             decision_id=decision.decision_id,
             symbol=symbol,
@@ -218,21 +252,35 @@ def auto_paper_trade_wtse_decision(
             ),
         )
 
+    # 4b. Binance Spot-only execution scope (enabled=True cannot bypass)
+    # Generic "crypto" is accepted only on an exit path for a legacy record.
+    scope_ok = is_execution_market_allowed(market) or (
+        is_exit_decision
+        and is_execution_market_allowed(market, allow_generic_crypto=True)
+    )
+    if not scope_ok:
+        logger.info(
+            "Paper execution scope rejected market '%s' for WTSE decision %s.",
+            market,
+            decision.decision_id,
+        )
+        return WTSEPaperTradeResult(
+            decision_id=decision.decision_id,
+            symbol=symbol,
+            market=market,
+            status=WTSEPaperTradeStatus.REJECTED_EXECUTION_SCOPE,
+            reasons=(
+                f"Paper execution is restricted to Binance Spot ({EXECUTION_SCOPE_MARKET}); "
+                f"market '{market}' is not authorized.",
+            ),
+        )
+
     # 5. Resolve Durable Store
     if store is not None:
         resolved_store = store
     else:
         try:
-            base_dir = Path(
-                os.getenv("PAPER_TRADING_STORAGE_DIR", "data/paper_trading")
-            ).resolve()
-            if base_dir.name.lower() == market:
-                storage_dir = base_dir
-            elif (base_dir / "orders.jsonl").exists() and not (base_dir / market).exists():
-                storage_dir = base_dir
-            else:
-                storage_dir = base_dir / market
-
+            storage_dir = resolve_paper_storage_dir(market)
             quote_cur = "PKR" if is_psx_market(market) else "USDT"
             resolved_store = FilePaperTradingStore(
                 base_dir=storage_dir,
@@ -287,8 +335,13 @@ def auto_paper_trade_wtse_decision(
         )
 
     # 7. Signal Translation
+    signal_source_decision = (
+        decision.model_copy(update={"decision_state": DecisionState.SELL})
+        if decision.decision_state == DecisionState.FULL_EXIT
+        else decision
+    )
     signal = wtse_decision_to_signal(
-        decision,
+        signal_source_decision,
         bar_index=0,
         market_id=market,
         symbol_id=symbol,
@@ -308,14 +361,37 @@ def auto_paper_trade_wtse_decision(
 
     # 8. Transactional Execution under Cross-Process Advisory Lock
     try:
-        with resolved_store.transaction():
+        _manager_lock = portfolio_mgr._lock if portfolio_mgr is not None else contextlib.nullcontext()
+        with _manager_lock, resolved_store.transaction():
+            if (
+                resolved_store.unresolved_transaction_ids
+                or resolved_orch.has_pending_unknown_transactions
+            ):
+                logger.critical(
+                    "WTSE paper trading portfolio is quarantined by unresolved transaction(s) %s; refusing new trades until explicit reconciliation.",
+                    resolved_store.unresolved_transaction_ids
+                    or resolved_orch.pending_unknown_transaction_ids,
+                )
+                return WTSEPaperTradeResult(
+                    decision_id=decision.decision_id,
+                    symbol=symbol,
+                    market=market,
+                    status=WTSEPaperTradeStatus.ERROR,
+                    reasons=(
+                        "Portfolio is quarantined by unresolved transactions; reconcile before new trades.",
+                    ),
+                )
+
             # Synchronize in-memory ledgers with disk under lock
             if pos_ledger is not None and pnl_ledger is not None and portfolio_mgr is not None:
-                existing_pos_ids = {p.position_id for p in pos_ledger.entries()}
+                existing_pos_keys = {
+                    (p.position_id, p.fill_id, p.status) for p in pos_ledger.entries()
+                }
                 for stored_pos in resolved_store.list_positions():
-                    if stored_pos.position_id not in existing_pos_ids:
+                    pos_key = (stored_pos.position_id, stored_pos.fill_id, stored_pos.status)
+                    if pos_key not in existing_pos_keys:
                         pos_ledger.append(stored_pos)
-                        existing_pos_ids.add(stored_pos.position_id)
+                        existing_pos_keys.add(pos_key)
 
                 existing_pnl_ids = {p.trade_id for p in pnl_ledger.entries()}
                 for stored_pnl in resolved_store.list_pnl_entries():
@@ -324,7 +400,7 @@ def auto_paper_trade_wtse_decision(
                         existing_pnl_ids.add(stored_pnl.trade_id)
 
                 portfolio_mgr._cash = portfolio_mgr._recompute_cash()
-                portfolio_mgr._peak_equity = max(portfolio_mgr._config.initial_cash, portfolio_mgr._cash)
+                portfolio_mgr._peak_equity = portfolio_mgr._restore_peak_equity()
 
             # Register current market price for mark-to-market valuation
             if decision.entry_reference and decision.entry_reference > 0:
@@ -347,20 +423,8 @@ def auto_paper_trade_wtse_decision(
                         is_closing_price=is_closing,
                     )
 
-            # Check for SELL condition: open long position must exist
-            if decision.decision_state == DecisionState.SELL:
-                open_pos = resolved_store.open_for_symbol(symbol)
-                if open_pos is None or open_pos.side != PaperOrderSide.BUY:
-                    logger.debug("No open BUY position found for SELL decision on %s; skipping.", symbol)
-                    return WTSEPaperTradeResult(
-                        decision_id=decision.decision_id,
-                        symbol=symbol,
-                        market=market,
-                        status=WTSEPaperTradeStatus.SKIPPED_NO_OPEN_POSITION,
-                        reasons=(f"No open long position found to close for symbol '{symbol}'.",),
-                    )
-
-            # Deterministic Deduplication
+            # Early deterministic deduplication: repeated decisions must not be
+            # re-reported as duplicate open positions or missing exits.
             if resolved_store.has_order_for_signal(signal_id):
                 logger.debug("Signal %s already executed in durable paper store; skipping.", signal_id)
                 return WTSEPaperTradeResult(
@@ -379,6 +443,73 @@ def auto_paper_trade_wtse_decision(
                     market=market,
                     status=WTSEPaperTradeStatus.SKIPPED_DUPLICATE,
                     reasons=(f"Session '{session_id}' already registered in paper registry.",),
+                )
+
+            # Check existing open positions by canonical symbol and venue.
+            open_pos_for_exit: PositionLedgerEntry | None = None
+            open_rows = resolved_store.open_positions_for_symbol(symbol, market)
+            if is_exit_decision:
+                if len(open_rows) > 1:
+                    ids = tuple(row.position_id for row in open_rows)
+                    logger.error(
+                        "Refusing automatic exit for %s (%s): multiple open positions %s "
+                        "exist; repair requires separate approval.",
+                        symbol,
+                        market,
+                        ids,
+                    )
+                    return WTSEPaperTradeResult(
+                        decision_id=decision.decision_id,
+                        symbol=symbol,
+                        market=market,
+                        status=WTSEPaperTradeStatus.ERROR,
+                        reasons=(
+                            f"Refusing automatic exit: multiple open positions {ids} exist "
+                            f"for '{symbol}'; repair requires separate approval.",
+                        ),
+                    )
+                if open_rows:
+                    open_pos_for_exit = open_rows[-1]
+                if open_pos_for_exit is None or open_pos_for_exit.side != PaperOrderSide.BUY:
+                    logger.debug("No open BUY position found for exit decision on %s; skipping.", symbol)
+                    return WTSEPaperTradeResult(
+                        decision_id=decision.decision_id,
+                        symbol=symbol,
+                        market=market,
+                        status=WTSEPaperTradeStatus.SKIPPED_NO_OPEN_POSITION,
+                        reasons=(f"No open long position found to close for symbol '{symbol}'.",),
+                    )
+                try:
+                    same_identity = canonical_position_key(
+                        open_pos_for_exit.market, open_pos_for_exit.symbol
+                    ) == canonical_position_key(market, symbol)
+                except ValueError:
+                    same_identity = False
+                if not same_identity:
+                    return WTSEPaperTradeResult(
+                        decision_id=decision.decision_id,
+                        symbol=symbol,
+                        market=market,
+                        status=WTSEPaperTradeStatus.SKIPPED_NO_OPEN_POSITION,
+                        reasons=(f"No open long position found in the same market for '{symbol}'.",),
+                    )
+            elif open_rows:
+                ids = tuple(row.position_id for row in open_rows)
+                logger.warning(
+                    "Duplicate open position rejected for %s (%s): open position(s) %s already exist.",
+                    symbol,
+                    market,
+                    ids,
+                )
+                return WTSEPaperTradeResult(
+                    decision_id=decision.decision_id,
+                    symbol=symbol,
+                    market=market,
+                    status=WTSEPaperTradeStatus.REJECTED_DUPLICATE_POSITION,
+                    reasons=(
+                        f"Duplicate open position rejected for '{symbol}' in market "
+                        f"'{market}': open position(s) {ids} already exist.",
+                    ),
                 )
 
             # Risk Gate Authorization
@@ -403,12 +534,15 @@ def auto_paper_trade_wtse_decision(
                 rejection_reason=rejection_msg,
             )
 
-            # Determine position sizing quantity
-            pos_qty = (
-                float(decision.position_size)
-                if decision.position_size is not None and decision.position_size > 0
-                else None
-            )
+            # Determine position sizing quantity. Exits always use ledger open quantity.
+            if is_exit_decision and open_pos_for_exit is not None:
+                pos_qty = float(open_pos_for_exit.quantity)
+            else:
+                pos_qty = (
+                    float(decision.position_size)
+                    if decision.position_size is not None and decision.position_size > 0
+                    else None
+                )
 
             # Map order request
             try:
@@ -428,6 +562,14 @@ def auto_paper_trade_wtse_decision(
                     reasons=(str(exc),),
                 )
 
+            old_cash = portfolio_mgr.cash if portfolio_mgr is not None else 0.0
+            old_peak = portfolio_mgr._peak_equity if portfolio_mgr is not None else 0.0
+            old_price = portfolio_mgr.get_market_price(symbol) if portfolio_mgr is not None else None
+            old_meta = portfolio_mgr.get_market_price_metadata(symbol) if portfolio_mgr is not None else None
+            had_price = old_price is not None
+            had_meta = old_meta is not None
+            txn_id = uuid.uuid4().hex
+
             # Execute simulated fill
             try:
                 fill_result = resolved_orch.execute_simulated_fill(
@@ -436,6 +578,9 @@ def auto_paper_trade_wtse_decision(
                     verdict=risk_verdict,
                     quantity=pos_qty,
                     fill_timestamp=decision.timestamp,
+                    fill_fraction=1.0 if is_exit_decision else None,
+                    transaction_id=txn_id,
+                    defer_lifecycle=True,
                 )
             except PaperMarketSessionClosedError as exc:
                 return WTSEPaperTradeResult(
@@ -443,6 +588,19 @@ def auto_paper_trade_wtse_decision(
                     symbol=symbol,
                     market=market,
                     status=WTSEPaperTradeStatus.SKIPPED_MARKET_CLOSED,
+                    reasons=(str(exc),),
+                )
+            except PaperDuplicateOpenPositionError as exc:
+                logger.warning("Paper trading duplicate open position rejected for %s: %s", symbol, exc)
+                return WTSEPaperTradeResult(
+                    decision_id=decision.decision_id,
+                    symbol=symbol,
+                    market=market,
+                    status=(
+                        WTSEPaperTradeStatus.ERROR
+                        if is_exit_decision
+                        else WTSEPaperTradeStatus.REJECTED_DUPLICATE_POSITION
+                    ),
                     reasons=(str(exc),),
                 )
             except PaperInsufficientCashError as exc:
@@ -484,13 +642,172 @@ def auto_paper_trade_wtse_decision(
                     "metadata": existing_meta,
                 }
             )
-            resolved_store.record_transaction(
-                order=order_to_record,
-                fill=fill_result.fill,
-                position=fill_result.position_entry,
-                pnl=fill_result.pnl_entry,
-                journal_entries=journal_entries,
-            )
+            existing_order_before = resolved_store.get_order(order_to_record.request_id)
+            existing_fill_before = resolved_store.get_fill(fill_result.fill.fill_id)
+            existing_journal_ids_before = {
+                j.journal_id
+                for j in journal_entries
+                if resolved_store.get_journal_entry(j.journal_id) is not None
+            }
+            txn_records = {
+                "orders": (
+                    [order_to_record.request_id] if existing_order_before is None else []
+                ),
+                "fills": (
+                    [fill_result.fill.fill_id] if existing_fill_before is None else []
+                ),
+                "positions": [fill_result.position_entry.position_id],
+                "pnl": [fill_result.pnl_entry.fill_id],
+                "journals": [
+                    j.journal_id
+                    for j in journal_entries
+                    if j.journal_id not in existing_journal_ids_before
+                ],
+            }
+            record_identity = {
+                "orders": list(txn_records["orders"]),
+                "fills": list(txn_records["fills"]),
+                "positions": [
+                    [
+                        fill_result.position_entry.position_id,
+                        fill_result.position_entry.fill_id,
+                    ]
+                ],
+                "pnl": list(txn_records["pnl"]),
+                "journals": list(txn_records["journals"]),
+            }
+            try:
+                resolved_store.record_transaction(
+                    order=order_to_record,
+                    fill=fill_result.fill,
+                    position=fill_result.position_entry,
+                    pnl=fill_result.pnl_entry,
+                    journal_entries=journal_entries,
+                    transaction_id=txn_id,
+                )
+                resolved_orch.confirm_simulated_fill(
+                    signal=signal,
+                    result=fill_result,
+                    transaction_id=txn_id,
+                )
+            except Exception as exc:
+                if isinstance(exc, PaperTransactionQuarantineError):
+                    outcome = TransactionOutcome.UNKNOWN
+                elif isinstance(exc, PaperTransactionError):
+                    outcome = exc.outcome
+                else:
+                    outcome = TransactionOutcome.NOT_COMMITTED
+                if outcome == TransactionOutcome.UNKNOWN:
+                    outcome = resolved_store.reconcile_transaction_outcome(
+                        order_request_id=order_to_record.request_id,
+                        fill_id=fill_result.fill.fill_id,
+                        position_id=fill_result.position_entry.position_id,
+                        pnl_fill_id=fill_result.pnl_entry.fill_id,
+                        journal_ids=tuple(j.journal_id for j in journal_entries),
+                        transaction_id=txn_id,
+                    )
+                if outcome == TransactionOutcome.COMMITTED:
+                    logger.error(
+                        "Paper trading transaction for decision %s (symbol=%s) committed despite write error; keeping manager state: %s",
+                        decision.decision_id,
+                        symbol,
+                        exc,
+                    )
+                    resolved_orch.confirm_simulated_fill(
+                        signal=signal,
+                        result=fill_result,
+                        transaction_id=txn_id,
+                    )
+                elif outcome == TransactionOutcome.UNKNOWN:
+                    try:
+                        resolved_store.quarantine_transaction(
+                            transaction_id=txn_id,
+                            records=txn_records,
+                            record_identity=record_identity,
+                            reason=str(exc),
+                        )
+                    except PaperQuarantinePersistenceError as quarantine_exc:
+                        logger.critical(
+                            "WTSE paper trading quarantine persistence failed for decision %s (symbol=%s); keeping transaction %s quarantined in memory: %s",
+                            decision.decision_id,
+                            symbol,
+                            txn_id,
+                            quarantine_exc,
+                        )
+                    resolved_orch.mark_simulated_fill_unknown(
+                        signal=signal,
+                        result=fill_result,
+                        transaction_id=txn_id,
+                        reason=str(exc),
+                        old_cash=old_cash,
+                        old_peak=old_peak,
+                        had_price=had_price,
+                        old_price=old_price,
+                        had_meta=had_meta,
+                        old_meta=old_meta,
+                    )
+                    logger.critical(
+                        "Paper trading transaction outcome UNKNOWN for decision %s (symbol=%s); portfolio quarantined until explicit reconciliation: %s",
+                        decision.decision_id,
+                        symbol,
+                        exc,
+                    )
+                    return WTSEPaperTradeResult(
+                        decision_id=decision.decision_id,
+                        symbol=symbol,
+                        market=market,
+                        status=WTSEPaperTradeStatus.ERROR,
+                        reasons=(
+                            f"Transaction outcome unknown; portfolio quarantined until explicit reconciliation: {exc}",
+                        ),
+                    )
+                else:
+                    if portfolio_mgr is not None and fill_result is not None:
+                        from paper_trading.contracts.ledger import PositionStatus
+
+                        if fill_result.position_entry.status == PositionStatus.CLOSED:
+                            portfolio_mgr.rollback_close(
+                                fill_result.position_entry,
+                                fill_result.pnl_entry,
+                                old_cash=old_cash,
+                                old_peak=old_peak,
+                            )
+                        else:
+                            portfolio_mgr.rollback_open(
+                                fill_result.position_entry,
+                                fill_result.pnl_entry,
+                                old_cash=old_cash,
+                                old_peak=old_peak,
+                                had_price=had_price,
+                                old_price=old_price,
+                                had_meta=had_meta,
+                                old_meta=old_meta,
+                            )
+                    resolved_orch.rollback_simulated_fill(
+                        session_id=session_id,
+                        signal_id=signal_id,
+                        fill_id=fill_result.fill.fill_id,
+                        transaction_id=txn_id,
+                    )
+                    resolved_orch.fail_simulated_fill(
+                        signal=signal,
+                        result=fill_result,
+                        transaction_id=txn_id,
+                        reason=str(exc),
+                    )
+                    logger.error(
+                        "Paper trading store write failed for decision %s (symbol=%s): %s",
+                        decision.decision_id,
+                        symbol,
+                        exc,
+                    )
+                    return WTSEPaperTradeResult(
+                        decision_id=decision.decision_id,
+                        symbol=symbol,
+                        market=market,
+                        status=WTSEPaperTradeStatus.ERROR,
+                        reasons=(f"Store write failed: {exc}",),
+                    )
 
     except PaperIntegrityError as exc:
         logger.error("Paper trading transaction blocked by storage integrity failure: %s", exc)
@@ -514,11 +831,14 @@ def auto_paper_trade_wtse_decision(
                     os.getenv("PREDICTION_VALIDATION_STORAGE_DIR", "data/prediction_validation")
                 ).resolve()
                 val_store = FilePredictionValidationStore(base_dir=v_base_dir)
-            preds = bridge_signal_to_predictions(signal, horizons=prediction_horizons)
-            for p in preds:
-                val_store.record_prediction(p)
-                logged_preds_count += 1
-            prediction_logged = logged_preds_count > 0
+            log_res = log_wtse_directional_predictions(
+                decision,
+                store=val_store,
+                horizons=prediction_horizons,
+                reference_price=float(fill_result.fill.fill_price),
+            )
+            prediction_logged = log_res.logged
+            logged_preds_count = len(log_res.prediction_ids)
         except Exception as exc:
             logger.warning("Failed to auto-log prediction for WTSE decision %s: %s", decision.decision_id, exc)
 
@@ -547,6 +867,39 @@ def auto_paper_trade_wtse_decision(
             "spread": round(fill_result.fill.spread, 4),
         },
     )
+
+
+def _paper_storage_dir_for_market(market: str) -> Path:
+    return resolve_paper_storage_dir(market)
+
+
+def load_current_position_for_engine(
+    symbol: str,
+    market: str,
+    *,
+    store: FilePaperTradingStore | None = None,
+) -> PositionLedgerEntry | None:
+    """Read the single open ledger position for engine context.
+
+    Returns None when no store exists, no position exists, or duplicate rows exist.
+    Duplicate exits are refused explicitly by the adapters.
+    """
+    try:
+        if store is None:
+            storage_dir = _paper_storage_dir_for_market(market.strip().lower())
+            if not storage_dir.exists():
+                return None
+            quote_cur = "PKR" if is_psx_market(market) else "USDT"
+            store = FilePaperTradingStore(
+                base_dir=storage_dir,
+                market_id=market.strip().lower(),
+                quote_currency=quote_cur,
+            )
+        rows = store.open_positions_for_symbol(symbol, market)
+        return rows[-1] if len(rows) == 1 else None
+    except Exception as exc:
+        logger.warning("Could not load current paper position for engine context: %s", exc)
+        return None
 
 
 def auto_paper_trade_wtse_decisions(
@@ -594,7 +947,7 @@ class WTSEPaperTradingAdapter:
         """Get or initialize market-isolated FilePaperTradingStore."""
         m_id = market_id.strip().lower()
         if m_id not in self._stores:
-            m_dir = self._base_dir / m_id
+            m_dir = resolve_paper_storage_dir(m_id, base_dir=self._base_dir)
             quote_cur = "PKR" if is_psx_market(m_id) else "USDT"
             self._stores[m_id] = FilePaperTradingStore(
                 base_dir=m_dir,
@@ -611,7 +964,12 @@ class WTSEPaperTradingAdapter:
         auto_log_predictions: bool = False,
     ) -> WTSEPaperTradeResult:
         """Execute paper trade for a single WTSEDecision."""
-        store = self.get_store(decision.market)
+        # Avoid creating a store directory for out-of-scope markets.
+        store = (
+            self.get_store(decision.market)
+            if is_execution_market_allowed(decision.market)
+            else None
+        )
         return auto_paper_trade_wtse_decision(
             decision,
             store=store,

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from paper_trading.adapters import (
+    auto_paper_trade_scanner_results,
+    is_paper_trading_enabled,
+)
 from paper_trading.contracts import (
     FillConfig,
     PaperFillResult,
@@ -25,14 +29,36 @@ from paper_trading.contracts import (
     SimulatedFill,
 )
 from paper_trading.exceptions import (
+    PaperCloseQuantityMismatchError,
+    PaperConcurrencyError,
+    PaperCurrencyMismatchError,
+    PaperDuplicateOpenPositionError,
+    PaperExecutionScopeError,
+    PaperInsufficientCashError,
+    PaperIntegrityError,
     PaperJournalNotFoundError,
+    PaperMarketMismatchError,
+    PaperMarketSessionClosedError,
     PaperLiveTradingDisabledError,
     PaperMappingError,
     PaperOrchestrationError,
+    PaperRecordImmutableError,
     PaperRegistrationError,
     PaperRiskRejectedError,
     PaperSessionNotFoundError,
+    PaperShortSellRejectedError,
+    PaperStorageError,
+    PaperStorageLockError,
     PaperTradingError,
+    PaperValuationError,
+)
+from paper_trading.execution_scope import (
+    ALLOWED_EXECUTION_MARKETS,
+    EXECUTION_SCOPE_MARKET,
+    authorize_execution_market,
+    is_execution_market_allowed,
+    resolve_execution_market,
+    resolve_paper_storage_dir,
 )
 from paper_trading.fill import (
     FillExecutionResult,
@@ -56,6 +82,12 @@ from paper_trading.ledger import (
     reset_pnl_ledger,
     reset_position_ledger,
 )
+from paper_trading.market_session import (
+    MarketSessionResult,
+    is_psx_market,
+    validate_market_session,
+    validate_psx_session,
+)
 from paper_trading.mapping import (
     adapter_context_from_paper_order,
     map_signal_to_paper_order,
@@ -76,11 +108,29 @@ from paper_trading.risk import (
     evaluate_paper_risk_gate,
     trading_decision_from_signal,
 )
+from paper_trading.storage import (
+    CorruptedRecordInfo,
+    FilePaperTradingStore,
+    IntegrityReport,
+    StorageProcessLock,
+)
 
 __all__ = [
+    "ALLOWED_EXECUTION_MARKETS",
+    "EXECUTION_SCOPE_MARKET",
+    "CorruptedRecordInfo",
+    "FilePaperTradingStore",
     "FillConfig",
     "FillExecutionResult",
+    "IntegrityReport",
+    "PaperCloseQuantityMismatchError",
+    "PaperConcurrencyError",
+    "PaperCurrencyMismatchError",
+    "PaperDuplicateOpenPositionError",
+    "PaperExecutionScopeError",
     "PaperFillResult",
+    "PaperInsufficientCashError",
+    "PaperIntegrityError",
     "PaperJournalEntry",
     "PaperJournalFilter",
     "PaperJournalNotFoundError",
@@ -90,6 +140,9 @@ __all__ = [
     "PaperJournalSummary",
     "PaperJournalTradeState",
     "PaperLiveTradingDisabledError",
+    "MarketSessionResult",
+    "PaperMarketMismatchError",
+    "PaperMarketSessionClosedError",
     "PaperMappingError",
     "PaperOrchestrationError",
     "PaperOrchestrationRequest",
@@ -100,6 +153,7 @@ __all__ = [
     "PaperPerformanceMetrics",
     "PaperPortfolioManager",
     "PaperPortfolioState",
+    "PaperRecordImmutableError",
     "PaperRegistrationError",
     "PaperRiskGateResult",
     "PaperRiskRejectedError",
@@ -107,8 +161,12 @@ __all__ = [
     "PaperSessionRecord",
     "PaperSessionRegistry",
     "PaperSessionStatus",
+    "PaperShortSellRejectedError",
+    "PaperStorageError",
+    "PaperStorageLockError",
     "PaperTradingError",
     "PaperTradingOrchestrator",
+    "PaperValuationError",
     "PnLLedger",
     "PnLLedgerEntry",
     "PositionLedger",
@@ -116,8 +174,11 @@ __all__ = [
     "PositionStatus",
     "SimulatedFill",
     "SimulatedFillExecutor",
+    "StorageProcessLock",
     "adapter_context_from_paper_order",
     "approval_blocks_fill",
+    "authorize_execution_market",
+    "auto_paper_trade_scanner_results",
     "build_paper_risk_verdict",
     "compute_commission",
     "compute_fill_price",
@@ -127,6 +188,11 @@ __all__ = [
     "get_paper_registry",
     "get_pnl_ledger",
     "get_position_ledger",
+    "is_execution_market_allowed",
+    "is_paper_trading_enabled",
+    "is_psx_market",
+    "validate_market_session",
+    "validate_psx_session",
     "map_signal_to_paper_order",
     "paper_order_from_signal",
     "reference_price_from_signal",
@@ -134,6 +200,8 @@ __all__ = [
     "reset_paper_registry",
     "reset_pnl_ledger",
     "reset_position_ledger",
+    "resolve_execution_market",
+    "resolve_paper_storage_dir",
     "set_default_paper_journal_service",
     "trading_decision_from_signal",
 ]

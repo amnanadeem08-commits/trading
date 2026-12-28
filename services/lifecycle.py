@@ -17,7 +17,7 @@ from services.registry import ServiceRegistry
 from services.service import BaseService, ServiceState
 from services.validation import ValidationResult
 
-type LifecycleHandler = Callable[["ServiceLifecycleEvent"], None]
+LifecycleHandler = Callable[["ServiceLifecycleEvent"], None]
 
 
 class LifecycleEventType(StrEnum):

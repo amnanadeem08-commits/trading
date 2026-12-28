@@ -196,3 +196,78 @@ class PSXCompoundRequestBody(BaseModel):
     transactionCostRate: float | None = Field(default=None, ge=0, le=1)
     shareMode: str = "whole"
     scenarioName: str | None = None
+
+
+class WTSEAnalyzeRequest(BaseModel):
+    symbol: str
+    market: str = "binance_spot"
+    timeframe: str = "1h"
+    available_capital: float = 100_000.0
+    headlines: list[str] | None = None
+    candles: list[dict[str, Any]] | None = None
+    as_of: str | None = None
+    paper_trade: bool = False
+    auto_log_predictions: bool = False
+
+
+class WTSERankedCandidateSchema(BaseModel):
+    rank: int
+    strategy_id: str
+    strategy_name: str
+    composite_score: float
+    components: dict[str, float] = Field(default_factory=dict)
+    outcome: str
+    is_approved: bool
+    rejection_reason: str | None = None
+
+
+class WTSEDecisionResponse(BaseModel):
+    decision_id: str
+    symbol: str
+    market: str
+    timestamp: str
+    regime: str
+    decision_state: str
+    strategy_id: str | None = None
+    strategy_name: str | None = None
+    entry_price: float | None = None
+    stop_loss_reference: float | None = None
+    take_profit_reference: float | None = None
+    reward_to_risk: float | None = None
+    position_size: float | None = None
+    confidence: float
+    risk_verdict: str
+    rejection_reasons: list[str] = Field(default_factory=list)
+    ml_status: str
+    nlp_status: str
+    explanation: str
+    data_quality_ok: bool
+    ranked_candidates: list[WTSERankedCandidateSchema] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    paper_trade: dict[str, Any] | None = None
+
+
+class WTSEStrategyItemSchema(BaseModel):
+    strategy_id: str
+    name: str
+    version: str
+    market: str
+    supported_timeframes: list[str] = Field(default_factory=list)
+    regime_tags: list[str] = Field(default_factory=list)
+
+
+class WTSEStrategiesResponse(BaseModel):
+    generatedAt: str
+    count: int
+    strategies: list[WTSEStrategyItemSchema] = Field(default_factory=list)
+
+
+class WTSEStatusResponse(BaseModel):
+    status: str
+    engine: str
+    version: str
+    registered_strategies_count: int
+    ml_provider_status: str
+    nlp_provider_status: str
+    default_risk_limits: dict[str, Any] = Field(default_factory=dict)
+

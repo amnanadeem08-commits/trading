@@ -23,12 +23,22 @@ Configuration loads in this order (later overrides earlier):
 
 ## Environment Variables
 
-| Variable | Required | Default |
-|---|---|---|
-| `ENVIRONMENT` | Yes | `development` |
-| `APP_NAME` | Yes | `trading-platform` |
-| `SCHEMA_VERSION` | Yes | `1.0.0` |
-| `TIMEZONE_INTERNAL` | Yes | `UTC` |
+### Platform Variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `ENVIRONMENT` | Yes | `development` | Deployment environment |
+| `APP_NAME` | Yes | `trading-platform` | Application name identifier |
+| `SCHEMA_VERSION` | Yes | `1.0.0` | Schema version |
+| `TIMEZONE_INTERNAL` | Yes | `UTC` | Internal processing timezone |
+
+### API Security Variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `API_AUTH_KEY` | Recommended | Empty (fail closed) | Secret key required to access protected API endpoints (`/api/binance/portfolio`) |
+| `API_AUTH_HEADER_NAME` | No | `X-API-Key` | Request header name used to pass API authentication key |
+| `API_AUTH_PROTECT_ALL_ROUTES` | No | `false` | When `true`, enforces API key authentication across all endpoints except `/api/healthz` |
 
 Nested overrides use double-underscore delimiter:
 

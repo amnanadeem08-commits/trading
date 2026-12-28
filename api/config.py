@@ -41,6 +41,9 @@ class ApiRuntimeConfig:
     port: int
     allowed_origins: tuple[str, ...]
     cache: ApiCacheConfig
+    auth_key: str | None = None
+    auth_header_name: str = "X-API-Key"
+    protect_all_routes: bool = False
 
 
 def _split_origins(raw: str | None) -> tuple[str, ...]:
@@ -83,7 +86,9 @@ def _build_cache_config() -> ApiCacheConfig:
     return ApiCacheConfig(
         background_enabled=_get_bool("API_CACHE_BACKGROUND_ENABLED", True),
         background_poll_seconds=_get_float("API_CACHE_BACKGROUND_POLL_SECONDS", 5.0),
-        background_startup_delay_seconds=_get_float("API_CACHE_BACKGROUND_STARTUP_DELAY_SECONDS", 5.0),
+        background_startup_delay_seconds=_get_float(
+            "API_CACHE_BACKGROUND_STARTUP_DELAY_SECONDS", 5.0
+        ),
         max_workers=_get_int("API_CACHE_MAX_WORKERS", 4),
         health_ttl_seconds=_get_float("API_HEALTH_TTL_SECONDS", 5.0),
         binance_portfolio_ttl_seconds=_get_float("API_BINANCE_PORTFOLIO_TTL_SECONDS", 20.0),
@@ -93,7 +98,9 @@ def _build_cache_config() -> ApiCacheConfig:
         psx_scanner_refresh_seconds=_get_float("API_PSX_SCANNER_REFRESH_SECONDS", 300.0),
         psx_fundamentals_ttl_seconds=_get_float("API_PSX_FUNDAMENTALS_TTL_SECONDS", 1800.0),
         psx_fundamentals_refresh_seconds=_get_float("API_PSX_FUNDAMENTALS_REFRESH_SECONDS", 1800.0),
-        psx_fundamental_detail_ttl_seconds=_get_float("API_PSX_FUNDAMENTAL_DETAIL_TTL_SECONDS", 1800.0),
+        psx_fundamental_detail_ttl_seconds=_get_float(
+            "API_PSX_FUNDAMENTAL_DETAIL_TTL_SECONDS", 1800.0
+        ),
         psx_dividends_ttl_seconds=_get_float("API_PSX_DIVIDENDS_TTL_SECONDS", 3600.0),
         psx_compound_context_ttl_seconds=_get_float("API_PSX_COMPOUND_CONTEXT_TTL_SECONDS", 1800.0),
         pmex_scanner_ttl_seconds=_get_float("API_PMEX_SCANNER_TTL_SECONDS", 300.0),
@@ -111,4 +118,15 @@ def get_api_runtime_config() -> ApiRuntimeConfig:
     except ValueError as error:
         raise ValueError("API_PORT must be an integer.") from error
     origins = _split_origins(os.getenv("API_ALLOWED_ORIGINS") or os.getenv("CORS_ALLOWED_ORIGINS"))
-    return ApiRuntimeConfig(host=host, port=port, allowed_origins=origins, cache=_build_cache_config())
+    auth_key = (os.getenv("API_AUTH_KEY") or os.getenv("API_KEY") or "").strip() or None
+    auth_header_name = (os.getenv("API_AUTH_HEADER_NAME") or "X-API-Key").strip() or "X-API-Key"
+    protect_all_routes = _get_bool("API_AUTH_PROTECT_ALL_ROUTES", False)
+    return ApiRuntimeConfig(
+        host=host,
+        port=port,
+        allowed_origins=origins,
+        cache=_build_cache_config(),
+        auth_key=auth_key,
+        auth_header_name=auth_header_name,
+        protect_all_routes=protect_all_routes,
+    )

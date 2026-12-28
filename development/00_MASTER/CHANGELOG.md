@@ -2,6 +2,97 @@
 
 All notable TIOS and platform milestones are recorded here. Historical certification files remain authoritative for their gates.
 
+## 2026-11-17 — TASK-WTSE-024 Trading System Final Robustness, Online Read-Only Validation & Closure Completed
+
+### Added
+
+- `tests/winning_trader/test_wtse_robustness_and_online.py` — regression test suite verifying R1 chronological out-of-sample split execution, R2 regime fail-closed invariants, R3 parameter warmup stability, R4 cost-stress monotonicity, and public exchange kline parsing.
+- `scratch/online_readonly_validation.py` — public market-data connectivity and normalization validator testing latency, ISO-8601 UTC timestamp conversion, step consistency, and graceful malformed request handling (HTTP 400).
+- `development/02_PHASES/phase_strategy/sprints/Sprint-019_WTSE_Historical_Backtesting_Simulation/TASK-WTSE-024.md` — task completion documentation establishing empirical performance boundaries, limitation findings, and closure recommendations.
+
+### Changed
+
+- `development/02_PHASES/phase_strategy/sprints/Sprint-019_WTSE_Historical_Backtesting_Simulation/SPRINT.md` — closed Sprint-019 with delivery of TASK-WTSE-022 and TASK-WTSE-024.
+- `development/00_MASTER/TASK_INDEX.md` — registered TASK-WTSE-024 as complete; set active coding task to None.
+- `development/00_MASTER/NEXT_TASK.md` — updated status to awaiting_next_task; recorded TASK-WTSE-024 in recently completed queue.
+- `development/00_MASTER/PROJECT_STATUS.md` — updated milestone to TASK-WTSE-024 Complete.
+
+### Notes
+
+- R1 Out-of-Sample: 70/30 chronological split revealed severe out-of-sample decay on ETH (win rate fell from 54.3% to 26.7%, Net PnL from +$1,434 to -$1,828) and persistent negative returns on BTC (-$1,729 IS, -$530 OOS).
+- R2 Regime Robustness: BULLISH regime identified as primary friction and whipsaw loss source (-$3,133.09 combined Net PnL across 52 trades, 38.5% win rate); BEARISH regime profitable for ETH Dip-Buyer (+$1,136.96, 77.8% win rate). Fail-closed regimes (UNCERTAIN, HIGH_VOLATILITY) strictly produced 0 trades.
+- R3 Parameter Invariance: Indicator warmup variations (30, 50, 70 bars) produce identical trade executions (39 BTC, 50 ETH trades), confirming indicator stability.
+- R4 Cost Stress: Monotonic degradation verified from zero-friction (+$4,451.10 net) to severe stress (-$9,560.96 net at 30 bps friction). Positive signal alpha is completely eliminated by transaction friction.
+- Online Read-Only Validation: Public Binance REST API verified (200 OK latency 346 ms; 5 bars parsed with monotonic UTC timestamps; malformed symbol HTTP 400 caught gracefully; zero credentials).
+- Test regression suite: 308 passed, 62 warnings across `tests/strategy_builder/`, `tests/winning_trader/`, and `tests/backtesting/`.
+- All 62 test warnings classified and isolated as Pydantic V2 protected namespace warnings on `model_*` fields.
+- Live trading remains disabled; broker automation disabled; paper trading disabled; protected stores intact.
+- Trading Prediction project formally closed and handed back for future maintenance.
+
+## 2026-11-17 — TASK-WTSE-022 WTSE Historical Backtesting Simulation & Campaign Validation Completed
+
+### Added
+
+- `winning_trader/adapters/backtesting.py` — `WTSEBacktestAdapter` bridging Winning Trader Strategy Engine to `BacktestRunner`, executing deterministic strategy signals across market regimes with comprehensive cost and exposure modeling.
+- `winning_trader/contracts/backtest_report.py` — `WTSERegimePerformance` and `WTSEBacktestReport` contracts tracking regime-partitioned metrics, gross fill PnL, unadjusted gross PnL, commissions, and slippage.
+- `scripts/run_wtse_historical_campaign.py` — CLI campaign orchestrator executing multi-asset backtest simulations, reconciling trade logs, and rendering comprehensive performance tearsheets.
+- `tests/winning_trader/test_wtse_reporting_corrections.py` — regression suite verifying trade-level, summary-level, and regime-partitioned accounting identities and reporting integrity.
+
+### Changed
+
+- `backtesting/contracts/summary.py` — added `unadjusted_gross_pnl` to `BacktestSummary` to distinctly represent pre-slippage gross PnL while preserving `gross_pnl` as actual gross fill PnL.
+- `backtesting/engine/metrics.py` — corrected `BacktestSummary` metrics calculation to eliminate secondary deduction of slippage and align summary PnL with trade-level realized fills: `net_pnl = gross_pnl - total_commission`.
+- `backtesting/execution/runner.py` — corrected slippage accounting (GAP-01) and enforced commission-inclusive 20% portfolio exposure revalidation at adverse fill price prior to position acceptance (GAP-02).
+- `backtesting/reporting/tearsheet.py` — updated reporting tables and tearsheets to distinctly label Gross Fill PnL, Unadjusted Gross PnL, Commission, Slippage, Total Friction, and Net Realized PnL.
+- `development/02_PHASES/phase_strategy/sprints/Sprint-019_WTSE_Historical_Backtesting_Simulation/` — completed TASK-WTSE-022 formal closure record and Sprint-019 completion report.
+
+### Notes
+
+- Phase G historical campaign re-execution completed and reconciled on approved datasets (BTC/USDT and ETH/USDT, 2,160 1h candles each).
+- Empirical campaign results (`wtse-camp-da0ec425f5`):
+  - Total Trades: 89 (BTC: 39, ETH: 50)
+  - Gross Fill PnL: +$884.40 (BTC: -$708.98, ETH: +$1,593.38)
+  - Unadjusted Gross PnL: +$2,656.10 (BTC: +$61.73, ETH: +$2,594.37)
+  - Commissions: $3,543.38 (BTC: $1,541.41, ETH: $2,001.97)
+  - Slippage: $1,771.70 (BTC: $770.71, ETH: $1,000.99)
+  - Total Friction: $5,315.08 (BTC: $2,312.12, ETH: $3,002.96)
+  - Combined Net Realized PnL: -$2,658.98 (-1.33% on $200,000 initial capital; BTC: -$2,250.39, ETH: -$408.59).
+- Test regression suite: 303 passed, 62 warnings across `tests/strategy_builder/`, `tests/winning_trader/`, and `tests/backtesting/`.
+- All 62 test warnings classified and isolated as Pydantic V2 protected namespace warnings on `model_*` fields.
+- Sub-cent (±0.01) regime partition rounding residues analyzed and documented.
+- Phase H (robustness, sensitivity, and parameter sweep) remains strictly NOT STARTED and NOT AUTHORIZED; proposed as future `TASK-WTSE-024`.
+- Live trading remains disabled; broker automation disabled; protected stores intact.
+
+## 2026-11-08 — TASK-WTSE-001 Winning Trader Strategy Engine Foundation
+
+### Added
+
+- `winning_trader/` — full production engine with deterministic market regime detection, dynamic regime routing, multi-factor strategy ranking, concrete risk management, and decision orchestration.
+- `winning_trader/regime/` — `RegimeDetector` evaluating EMA 20/50, ADX 14, ATR 14, RSI 14, and volume ratios across 6 regimes (`BULLISH`, `BEARISH`, `SIDEWAYS`, `HIGH_VOLATILITY`, `BREAKOUT`, `UNCERTAIN`).
+- `winning_trader/routing/` — `RegimeRouter` dynamically matching strategies to eligible regimes without mutating frozen strategy contracts.
+- `winning_trader/ranking/` — `StrategyRanker` with configurable scoring weights for regime compatibility, reward-to-risk, evaluator confidence, and risk assessment.
+- `winning_trader/risk/` — `WTSERiskEngine(RiskEngine)` enforcing concrete capital-based position sizing, stop-loss distance, portfolio exposure limit, and R:R gating.
+- `winning_trader/ml/` and `winning_trader/nlp/` — explicit non-fabricating stubs returning `UNAVAILABLE` without fabricated confidence.
+- `winning_trader/contracts/` and `winning_trader/engine/` — `WTSEDecision` contract and `WinningTraderEngine` orchestrator integrating with `prediction_validation`.
+- `config/winning_trader.yaml` — regime thresholds, ranking weights, and risk management parameters.
+- `tests/winning_trader/` — comprehensive 32-test unit and integration suite.
+- `development/02_PHASES/phase_strategy/sprints/Sprint-008_Winning_Trader_Strategy_Engine/` — Sprint-008 documents and completion report.
+
+### Changed
+
+- `pyproject.toml` — registered `winning_trader` package, test paths, mypy packages, and architectural boundary contract.
+- Registered Sprint-008 and TASK-WTSE-001 across TIOS control documents.
+
+### Notes
+
+- 32/32 tests passed in `tests/winning_trader/`.
+- 113/113 regression tests passed in `strategy_builder` and `signal_engine`.
+- 45/45 regression tests passed in `risk`.
+- Architecture validator: 0 violations across 914 files.
+- Configuration validator: 34 protected files intact.
+- Live trading remains disabled; SELL signals are strictly exit-only.
+
+
 ## 2026-07-16 — PORTFOLIO-001 Binance Spot Portfolio Sync and Analysis
 
 ### Added

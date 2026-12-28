@@ -19,6 +19,9 @@ class BacktestSummary(PlatformModel):
     gross_pnl: float = 0.0
     net_pnl: float = 0.0
     total_fees: float = Field(ge=0.0, default=0.0)
+    total_commission: float = Field(ge=0.0, default=0.0)
+    total_slippage: float = Field(ge=0.0, default=0.0)
+    unadjusted_gross_pnl: float | None = None
     average_return_pct: float | None = None
     profit_factor: float | None = Field(default=None, ge=0.0)
     max_drawdown: float | None = Field(default=None, ge=0.0)

@@ -16,7 +16,7 @@ def _position(status: PositionStatus = PositionStatus.OPEN) -> PositionLedgerEnt
     return PositionLedgerEntry(
         position_id="pos-1",
         symbol="BTC/USDT",
-        market="crypto",
+        market="crypto:binance",
         side=PaperOrderSide.BUY,
         quantity=1.0,
         entry_price=100.0,
@@ -36,7 +36,7 @@ def test_position_ledger_append_only() -> None:
     ledger.append(_position(status=PositionStatus.CLOSED))
     assert len(ledger.entries()) == 2
     assert ledger.entries()[0] is first
-    assert ledger.open_for_symbol("BTC/USDT") is first
+    assert ledger.open_for_symbol("BTC/USDT") is None
 
 
 @pytest.mark.unit
@@ -49,7 +49,7 @@ def test_pnl_ledger_append_only() -> None:
         trade_id="t1",
         position_id="p1",
         symbol="BTC/USDT",
-        market="crypto",
+        market="crypto:binance",
         realized_pnl=0.0,
         unrealized_pnl=0.0,
         commission=1.0,

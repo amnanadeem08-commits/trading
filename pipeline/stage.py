@@ -10,9 +10,11 @@ from pipeline.context import PipelineContext
 from pipeline.request import PipelineRequest
 from pipeline.result import StageResult
 
-type StageHook = Callable[[PipelineContext, PipelineRequest, PipelineStage], None]
-type BeforeStageHook = Callable[[PipelineContext, PipelineRequest, PipelineStage], None]
-type AfterStageHook = Callable[[PipelineContext, PipelineRequest, PipelineStage, StageResult], None]
+StageHook = Callable[[PipelineContext, PipelineRequest, "PipelineStage"], None]
+BeforeStageHook = Callable[[PipelineContext, PipelineRequest, "PipelineStage"], None]
+AfterStageHook = Callable[[PipelineContext, PipelineRequest, "PipelineStage", StageResult], None]
+
+
 
 
 class RetryPolicy(ABC):

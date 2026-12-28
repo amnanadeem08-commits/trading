@@ -208,6 +208,7 @@ def test_report_profitable_fixture() -> None:
         slippage_bps=0.0,
         commission_bps=0.0,
         spread_bps=0.0,
+        fill_timing="same_bar_close",
     )
     _, report = _run_with_signal_at(
         candles=candles,
@@ -235,6 +236,7 @@ def test_report_losing_fixture() -> None:
         slippage_bps=0.0,
         commission_bps=0.0,
         spread_bps=0.0,
+        fill_timing="same_bar_close",
     )
     _, report = _run_with_signal_at(
         candles=candles,

@@ -85,6 +85,27 @@ class PaperSessionRegistry:
         with self._lock:
             return tuple(sorted(self._records))
 
+    def _rollback_register(
+        self,
+        session_id: str,
+        *,
+        signal_id: str,
+        expected_record: PaperSessionRecord | None = None,
+    ) -> bool:
+        """Remove only the exact session registered for an unpersisted fill.
+
+        When ``expected_record`` is supplied, the stored record must be that exact
+        object. Earlier successful sessions with matching identifiers stay intact.
+        """
+        with self._lock:
+            record = self._records.get(session_id)
+            if record is None or record.signal_id != signal_id:
+                return False
+            if expected_record is not None and record is not expected_record:
+                return False
+            del self._records[session_id]
+            return True
+
     def clear(self) -> None:
         with self._lock:
             self._records.clear()

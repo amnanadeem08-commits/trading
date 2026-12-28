@@ -8,7 +8,7 @@ from framework_adapters.contracts.engine_type import EngineType
 from framework_adapters.contracts.framework_adapter import FrameworkAdapter
 from framework_adapters.exceptions import AdapterFactoryError
 
-type AdapterFactoryCallable = Callable[[], FrameworkAdapter]
+AdapterFactoryCallable = Callable[[], FrameworkAdapter]
 
 
 class AdapterFactory:
