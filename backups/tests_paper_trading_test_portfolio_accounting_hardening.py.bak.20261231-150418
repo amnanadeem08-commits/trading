@@ -1,0 +1,814 @@
+"""M3 P4 portfolio accounting and drawdown hardening regression tests.
+
+Covers the canonical durable portfolio high-water contract:
+- Mark-to-market peak equity, current drawdown and maximum drawdown.
+- Durable high-water state across restart and manager reload.
+- Manager / FileStore consistency for the same valuation observation.
+- Incomplete, stale and invalid valuations never advance the peak.
+- Negative drawdown is impossible.
+- Legacy PnL rows remain readable.
+- Missing and corrupted high-water state is handled safely.
+- Multiple market stores stay isolated.
+- Journal metrics reflect the canonical maximum drawdown.
+"""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
+
+import pytest
+from pydantic import ValidationError
+
+from config.settings import get_settings, reset_settings
+from models.common import utc_now
+from paper_trading import (
+    FilePaperTradingStore,
+    FillConfig,
+    PaperPortfolioManager,
+    PaperTradingOrchestrator,
+    PaperValuationError,
+    SimulatedFillExecutor,
+    reset_paper_journal_store,
+    reset_paper_registry,
+    reset_pnl_ledger,
+    reset_position_ledger,
+)
+from paper_trading.adapters.scanner_paper_adapter import auto_paper_trade_scanner_results
+from paper_trading.journal.service import set_default_paper_journal_service
+from paper_trading.registry.paper_registry import PaperSessionRegistry
+from paper_trading.contracts.ledger import PnLLedgerEntry, PositionLedgerEntry, PositionStatus
+from paper_trading.contracts.paper_order import PaperOrderSide
+from paper_trading.contracts.portfolio import PaperPortfolioState
+from paper_trading.exceptions import PaperStorageError
+from paper_trading.journal.metrics import compute_performance_metrics
+from paper_trading.journal.service import PaperJournalService
+from paper_trading.ledger import PnLLedger, PositionLedger
+
+T0 = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+
+CFG = FillConfig(
+    initial_cash=100_000.0,
+    commission_bps=0.0,
+    slippage_bps=0.0,
+    spread_bps=0.0,
+    price_freshness_crypto_seconds=300.0,
+)
+
+
+@pytest.fixture(autouse=True)
+def _clean_env():
+    reset_settings()
+    reset_position_ledger()
+    reset_pnl_ledger()
+    reset_paper_journal_store()
+    reset_paper_registry()
+    set_default_paper_journal_service(None)
+    yield
+    reset_settings()
+    reset_position_ledger()
+    reset_pnl_ledger()
+    reset_paper_journal_store()
+    reset_paper_registry()
+    set_default_paper_journal_service(None)
+
+
+def _new_manager(
+    store: FilePaperTradingStore | None = None,
+    *,
+    config: FillConfig = CFG,
+) -> PaperPortfolioManager:
+    return PaperPortfolioManager(
+        config=config,
+        market_id="crypto:binance",
+        quote_currency="USDT",
+        state_store=store,
+    )
+
+
+def _open_100k(mgr: PaperPortfolioManager):
+    return mgr.apply_open(
+        position_id="pos-1",
+        trade_id="tr-1",
+        fill_id="fill-1",
+        symbol="BTC/USDT",
+        market="crypto:binance",
+        currency="USDT",
+        side=PaperOrderSide.BUY,
+        quantity=1.0,
+        entry_price=100_000.0,
+        fill_price=100_000.0,
+        commission=0.0,
+        slippage=0.0,
+        timestamp=T0,
+        current_price=100_000.0,
+    )
+
+
+def _store_for(tmp_path: Path, name: str = "crypto") -> FilePaperTradingStore:
+    return FilePaperTradingStore(
+        base_dir=tmp_path / name,
+        market_id="crypto:binance",
+        quote_currency="USDT",
+    )
+
+
+def _reload_manager(mgr: PaperPortfolioManager, store: FilePaperTradingStore | None = None):
+    pl, nl = PositionLedger(), PnLLedger()
+    for p in mgr.position_ledger.entries():
+        pl.append(p)
+    for p in mgr.pnl_ledger.entries():
+        nl.append(p)
+    reloaded = PaperPortfolioManager(
+        config=CFG,
+        position_ledger=pl,
+        pnl_ledger=nl,
+        market_id="crypto:binance",
+        quote_currency="USDT",
+    )
+    if store is not None:
+        reloaded.bind_state_store(store)
+        reloaded.restore_high_water_from_store(store)
+    return reloaded
+
+
+def _legacy_pnl_row(
+    *,
+    market: str = "crypto:binance",
+    running_equity: float = 99_990.0,
+    drawdown: float = 10.0,
+    peak_equity: float | None = None,
+    trade_id: str = "legacy-1",
+) -> PnLLedgerEntry:
+    return PnLLedgerEntry(
+        trade_id=trade_id,
+        position_id=f"pos-{trade_id}",
+        symbol="BTC/USDT",
+        market=market,
+        currency="USDT",
+        realized_pnl=0.0,
+        unrealized_pnl=0.0,
+        commission=0.0,
+        slippage=0.0,
+        running_equity=running_equity,
+        drawdown=drawdown,
+        peak_equity=peak_equity,
+        timestamp=T0,
+        fill_id=f"fill-{trade_id}",
+    )
+
+
+@pytest.mark.unit
+def test_canonical_peak_drawdown_sequence_manager_and_store_identical(tmp_path: Path) -> None:
+    """Equity 100k -> 105k -> 102k -> 95k keeps the 105k peak and matching drawdowns."""
+    store = _store_for(tmp_path)
+    mgr = _new_manager(store)
+    pos, pnl, initial = _open_100k(mgr)
+    store.record_position(pos)
+    store.record_pnl(pnl)
+
+    # 1. Initial equity 100,000.
+    assert initial.equity == pytest.approx(100_000.0)
+    assert initial.peak_equity == pytest.approx(100_000.0)
+    assert initial.current_drawdown == pytest.approx(0.0)
+    assert initial.max_drawdown == pytest.approx(0.0)
+
+    # 2. Equity rises to 105,000.
+    t_high = T0 + timedelta(minutes=1)
+    prices_high = {"BTC/USDT": (105_000.0, t_high)}
+    snap_high = mgr.snapshot(t_high, current_prices=prices_high, strict=True)
+    state_high = store.compute_portfolio_state(
+        CFG, current_prices=prices_high, strict=True, as_of=t_high
+    )
+    assert snap_high.equity == pytest.approx(105_000.0)
+    assert snap_high.peak_equity == pytest.approx(105_000.0)
+    assert snap_high.current_drawdown == pytest.approx(0.0)
+    assert snap_high.max_drawdown == pytest.approx(0.0)
+
+    # 3-5. Equity falls to 102,000. Peak remains 105,000. Drawdown becomes 3,000.
+    t_fall = T0 + timedelta(minutes=2)
+    prices_fall = {"BTC/USDT": (102_000.0, t_fall)}
+    snap_fall = mgr.snapshot(t_fall, current_prices=prices_fall, strict=True)
+    state_fall = store.compute_portfolio_state(
+        CFG, current_prices=prices_fall, strict=True, as_of=t_fall
+    )
+    assert snap_fall.equity == pytest.approx(102_000.0)
+    assert snap_fall.peak_equity == pytest.approx(105_000.0)
+    assert snap_fall.current_drawdown == pytest.approx(3_000.0)
+    assert snap_fall.max_drawdown == pytest.approx(3_000.0)
+    assert state_fall.equity == pytest.approx(snap_fall.equity)
+    assert state_fall.peak_equity == pytest.approx(snap_fall.peak_equity)
+    assert state_fall.current_drawdown == pytest.approx(snap_fall.current_drawdown)
+    assert state_fall.max_drawdown == pytest.approx(snap_fall.max_drawdown)
+
+    # 6-7. Equity falls to 95,000. Current and maximum drawdown become 10,000.
+    t_deep = T0 + timedelta(minutes=3)
+    prices_deep = {"BTC/USDT": (95_000.0, t_deep)}
+    snap_deep = mgr.snapshot(t_deep, current_prices=prices_deep, strict=True)
+    state_deep = store.compute_portfolio_state(
+        CFG, current_prices=prices_deep, strict=True, as_of=t_deep
+    )
+    assert snap_deep.equity == pytest.approx(95_000.0)
+    assert snap_deep.peak_equity == pytest.approx(105_000.0)
+    assert snap_deep.current_drawdown == pytest.approx(10_000.0)
+    assert snap_deep.max_drawdown == pytest.approx(10_000.0)
+    assert state_deep.equity == pytest.approx(snap_deep.equity)
+    assert state_deep.peak_equity == pytest.approx(snap_deep.peak_equity)
+    assert state_deep.current_drawdown == pytest.approx(snap_deep.current_drawdown)
+    assert state_deep.max_drawdown == pytest.approx(snap_deep.max_drawdown)
+
+    # Identical manager/store results for the high point too.
+    assert state_high.equity == pytest.approx(snap_high.equity)
+    assert state_high.peak_equity == pytest.approx(snap_high.peak_equity)
+
+
+@pytest.mark.unit
+def test_restart_preserves_mark_to_market_peak_equity_and_max_drawdown(tmp_path: Path) -> None:
+    store = _store_for(tmp_path)
+    mgr = _new_manager(store)
+    pos, pnl, _ = _open_100k(mgr)
+    store.record_position(pos)
+    store.record_pnl(pnl)
+
+    t_high = T0 + timedelta(minutes=1)
+    mgr.snapshot(t_high, current_prices={"BTC/USDT": (105_000.0, t_high)}, strict=True)
+
+    # State file exists and holds the unrealized high-water mark.
+    assert store.high_water_state_path.exists()
+    persisted = store.get_high_water_state()
+    assert persisted is not None
+    assert persisted["peak_equity"] == pytest.approx(105_000.0)
+
+    # Repeated identical valuation observation is idempotent (no file rewrite).
+    before_bytes = store.high_water_state_path.read_bytes()
+    again = store.record_valuation_observation(
+        105_000.0, t_high, valuation_status="marked_to_market", config=CFG
+    )
+    assert again[0] == pytest.approx(105_000.0)
+    assert again[1] == pytest.approx(0.0)
+    assert store.high_water_state_path.read_bytes() == before_bytes
+
+    # Simulated restart: fresh store and fresh manager from the same directory.
+    store2 = _store_for(tmp_path)
+    pl2, nl2 = PositionLedger(), PnLLedger()
+    for p in store2.list_positions():
+        pl2.append(p)
+    for p in store2.list_pnl_entries():
+        nl2.append(p)
+    mgr2 = PaperPortfolioManager(
+        config=CFG,
+        position_ledger=pl2,
+        pnl_ledger=nl2,
+        market_id="crypto:binance",
+        quote_currency="USDT",
+        state_store=store2,
+    )
+    mgr2.restore_high_water_from_store(store2)
+
+    t_fall = T0 + timedelta(minutes=2)
+    prices_fall = {"BTC/USDT": (95_000.0, t_fall)}
+    snap = mgr2.snapshot(t_fall, current_prices=prices_fall, strict=True)
+    state = store2.compute_portfolio_state(
+        CFG, current_prices=prices_fall, strict=True, as_of=t_fall
+    )
+    assert snap.peak_equity == pytest.approx(105_000.0)
+    assert snap.current_drawdown == pytest.approx(10_000.0)
+    assert snap.max_drawdown == pytest.approx(10_000.0)
+    assert state.peak_equity == pytest.approx(105_000.0)
+    assert state.current_drawdown == pytest.approx(10_000.0)
+    assert state.max_drawdown == pytest.approx(10_000.0)
+
+
+@pytest.mark.unit
+def test_manager_reload_preserves_persisted_peak_equity(tmp_path: Path) -> None:
+    store = _store_for(tmp_path)
+    mgr = _new_manager(store)
+    pos, pnl, _ = _open_100k(mgr)
+    store.record_position(pos)
+    store.record_pnl(pnl)
+
+    t_high = T0 + timedelta(minutes=1)
+    mgr.snapshot(t_high, current_prices={"BTC/USDT": (108_000.0, t_high)}, strict=True)
+
+    reloaded = _reload_manager(mgr, store)
+    assert reloaded._peak_equity == pytest.approx(108_000.0)
+    snap = reloaded.snapshot(
+        t_high, current_prices={"BTC/USDT": (100_000.0, t_high)}, strict=True
+    )
+    assert snap.peak_equity == pytest.approx(108_000.0)
+    assert snap.current_drawdown == pytest.approx(8_000.0)
+
+
+@pytest.mark.unit
+def test_incomplete_valuation_does_not_advance_peak(tmp_path: Path) -> None:
+    store = _store_for(tmp_path)
+    mgr = _new_manager(store)
+    pos, pnl, _ = _open_100k(mgr)
+    store.record_position(pos)
+    store.record_pnl(pnl)
+
+    t_high = T0 + timedelta(minutes=1)
+    mgr.snapshot(t_high, current_prices={"BTC/USDT": (105_000.0, t_high)}, strict=True)
+
+    # Missing price at a much later time: incomplete valuation.
+    t_missing = T0 + timedelta(minutes=20)
+    snap = mgr.snapshot(t_missing, current_prices={}, strict=False)
+    assert snap.valuation_status == "incomplete"
+    assert snap.peak_equity == pytest.approx(105_000.0)
+    assert snap.current_drawdown == pytest.approx(0.0)
+    assert snap.max_drawdown == pytest.approx(0.0)
+
+    # Explicit incomplete observation on the store never advances peak.
+    peak, max_dd = store.record_valuation_observation(
+        90_000.0,
+        t_missing,
+        valuation_status="incomplete",
+        config=CFG,
+    )
+    assert peak == pytest.approx(105_000.0)
+    assert max_dd == pytest.approx(0.0)
+
+    state = store.compute_portfolio_state(
+        CFG, current_prices={}, strict=False, as_of=t_missing
+    )
+    assert state.valuation_status == "incomplete"
+    assert state.peak_equity == pytest.approx(105_000.0)
+    assert state.max_drawdown == pytest.approx(0.0)
+
+
+@pytest.mark.unit
+def test_stale_and_invalid_valuation_do_not_advance_peak(tmp_path: Path) -> None:
+    store = _store_for(tmp_path)
+    mgr = _new_manager(store)
+    pos, pnl, _ = _open_100k(mgr)
+    store.record_position(pos)
+    store.record_pnl(pnl)
+
+    # Stale quote with a much higher price must never advance the peak.
+    t_stale = T0 + timedelta(seconds=400)
+    stale_prices = {"BTC/USDT": (200_000.0, T0)}
+    snap = mgr.snapshot(t_stale, current_prices=stale_prices, strict=False)
+    assert snap.valuation_status == "incomplete"
+    assert snap.unpriced_reasons.get("BTC/USDT") == "stale_price"
+    assert snap.peak_equity == pytest.approx(100_000.0)
+    assert mgr._peak_equity == pytest.approx(100_000.0)
+
+    state = store.compute_portfolio_state(
+        CFG, current_prices=stale_prices, strict=False, as_of=t_stale
+    )
+    assert state.valuation_status == "incomplete"
+    assert state.peak_equity == pytest.approx(100_000.0)
+    stored = store.get_high_water_state()
+    assert stored is None or stored["peak_equity"] == pytest.approx(100_000.0)
+
+    # Invalid stored price fails closed and does not advance the peak.
+    with pytest.raises(PaperValuationError):
+        mgr.set_market_price("BTC/USDT", -1.0, timestamp=t_stale)
+    with pytest.raises(PaperValuationError):
+        store.record_valuation_observation(float("nan"), t_stale)
+
+
+@pytest.mark.unit
+def test_negative_drawdown_is_impossible() -> None:
+    mgr = _new_manager()
+    _open_100k(mgr)
+    t1 = T0 + timedelta(minutes=1)
+    snap = mgr.snapshot(t1, current_prices={"BTC/USDT": (120_000.0, t1)}, strict=True)
+    assert snap.equity == pytest.approx(120_000.0)
+    assert snap.peak_equity == pytest.approx(120_000.0)
+    assert snap.current_drawdown == pytest.approx(0.0)
+    assert snap.max_drawdown == pytest.approx(0.0)
+    assert snap.current_drawdown >= 0.0
+    assert snap.max_drawdown >= 0.0
+
+    with pytest.raises(ValidationError):
+        PaperPortfolioState(
+            cash=0.0,
+            equity=100.0,
+            margin_used=0.0,
+            free_margin=100.0,
+            peak_equity=100.0,
+            current_drawdown=-1.0,
+        )
+    with pytest.raises(ValidationError):
+        PaperPortfolioState(
+            cash=0.0,
+            equity=100.0,
+            margin_used=0.0,
+            free_margin=100.0,
+            peak_equity=100.0,
+            max_drawdown=-1.0,
+        )
+
+
+@pytest.mark.unit
+def test_legacy_ledger_rows_remain_readable_and_missing_state_is_safe(tmp_path: Path) -> None:
+    store = _store_for(tmp_path)
+    assert not store.high_water_state_path.exists()
+    assert store.get_high_water_state() is None
+
+    legacy = _legacy_pnl_row(running_equity=99_990.0, drawdown=10.0, peak_equity=None)
+    store.record_pnl(legacy)
+    state = store.compute_portfolio_state(FillConfig(initial_cash=100_000.0))
+    assert state.valuation_status == "cash_only"
+    assert state.peak_equity == pytest.approx(100_000.0)
+    assert state.current_drawdown == pytest.approx(0.0)
+    assert state.max_drawdown == pytest.approx(10.0)
+    # Legacy PnL row unchanged and readable.
+    assert store.list_pnl_entries()[0].peak_equity is None
+
+    nl = PnLLedger()
+    nl.append(legacy)
+    nl.append(_legacy_pnl_row(running_equity=100_500.0, drawdown=150.0, trade_id="legacy-2"))
+    mgr = PaperPortfolioManager(
+        config=FillConfig(initial_cash=100_000.0),
+        pnl_ledger=nl,
+        market_id="crypto:binance",
+    )
+    snap = mgr.snapshot(T0)
+    assert snap.peak_equity == pytest.approx(100_650.0)
+    # The complete cash-only observation at 100,000 shows 650 drawdown from the
+    # authoritative 100,650 peak; max drawdown is the largest observed drawdown.
+    assert snap.current_drawdown == pytest.approx(650.0)
+    assert snap.max_drawdown == pytest.approx(650.0)
+
+
+@pytest.mark.unit
+def test_corrupted_high_water_state_fails_closed_without_reset(tmp_path: Path) -> None:
+    store = _store_for(tmp_path)
+    store.record_valuation_observation(105_000.0, T0, config=CFG)
+    state_path = store.high_water_state_path
+    state_path.write_text("{not valid json", encoding="utf-8")
+
+    with pytest.raises(PaperStorageError, match="Corrupted high-water state"):
+        FilePaperTradingStore(
+            base_dir=tmp_path / "crypto",
+            market_id="crypto:binance",
+            quote_currency="USDT",
+        )
+    # Corrupted file is not overwritten with a silently reset state.
+    assert state_path.read_text(encoding="utf-8") == "{not valid json"
+
+    # Structurally invalid state is also rejected.
+    state_path.write_text(
+        '{"version": 1, "scopes": {"crypto:binance|USDT": {"peak_equity": -5}}}',
+        encoding="utf-8",
+    )
+    with pytest.raises(PaperStorageError):
+        FilePaperTradingStore(
+            base_dir=tmp_path / "crypto",
+            market_id="crypto:binance",
+            quote_currency="USDT",
+        )
+
+
+@pytest.mark.unit
+def test_multiple_market_stores_remain_isolated(tmp_path: Path) -> None:
+    crypto_store = _store_for(tmp_path, "crypto")
+    psx_store = FilePaperTradingStore(
+        base_dir=tmp_path / "psx", market_id="psx", quote_currency="PKR"
+    )
+
+    peak_crypto, max_dd_crypto = crypto_store.record_valuation_observation(
+        105_000.0, T0, config=FillConfig(initial_cash=100_000.0)
+    )
+    peak_psx, max_dd_psx = psx_store.record_valuation_observation(
+        50_000.0, T0, config=FillConfig(initial_cash=50_000.0)
+    )
+    assert peak_crypto == pytest.approx(105_000.0)
+    assert max_dd_crypto == pytest.approx(0.0)
+    assert peak_psx == pytest.approx(50_000.0)
+    assert max_dd_psx == pytest.approx(0.0)
+
+    # Higher PSX observation must not leak into crypto's persisted state.
+    psx_store.record_valuation_observation(
+        900_000.0, T0 + timedelta(minutes=1), config=FillConfig(initial_cash=50_000.0)
+    )
+    assert crypto_store.get_high_water_state()["peak_equity"] == pytest.approx(105_000.0)
+    assert psx_store.get_high_water_state()["peak_equity"] == pytest.approx(900_000.0)
+    assert crypto_store.high_water_state_path != psx_store.high_water_state_path
+
+    # Two market scopes sharing one directory also keep separate state entries.
+    shared = tmp_path / "shared"
+    shared_crypto = FilePaperTradingStore(
+        base_dir=shared, market_id="crypto:binance", quote_currency="USDT"
+    )
+    shared_psx = FilePaperTradingStore(
+        base_dir=shared, market_id="psx", quote_currency="PKR"
+    )
+    shared_crypto.record_valuation_observation(110_000.0, T0, config=CFG)
+    shared_psx.record_valuation_observation(60_000.0, T0, config=FillConfig(initial_cash=50_000.0))
+    assert shared_crypto.get_high_water_state()["peak_equity"] == pytest.approx(110_000.0)
+    assert shared_psx.get_high_water_state()["peak_equity"] == pytest.approx(60_000.0)
+
+
+@pytest.mark.unit
+def test_journal_metrics_reflect_canonical_max_drawdown() -> None:
+    pnl_rows = (
+        _legacy_pnl_row(running_equity=97_000.0, drawdown=3_000.0, trade_id="t1"),
+    )
+    metrics = compute_performance_metrics((), pnl_entries=pnl_rows)
+    assert metrics.max_drawdown == pytest.approx(3_000.0)
+
+    metrics_with_portfolio = compute_performance_metrics(
+        (),
+        pnl_entries=pnl_rows,
+        portfolio_max_drawdown=10_000.0,
+    )
+    assert metrics_with_portfolio.max_drawdown == pytest.approx(10_000.0)
+    assert metrics_with_portfolio.max_drawdown >= 0.0
+
+    # Trade-transition rows alone never hide a larger mark-to-market drawdown.
+    lower = compute_performance_metrics((), pnl_entries=(), portfolio_max_drawdown=10_000.0)
+    assert lower.max_drawdown == pytest.approx(10_000.0)
+
+    # Negative inputs are clamped, never reported negative.
+    clamped = compute_performance_metrics((), pnl_entries=(), portfolio_max_drawdown=-50.0)
+    assert clamped.max_drawdown == pytest.approx(0.0)
+
+    empty = compute_performance_metrics(())
+    assert empty.max_drawdown is None
+
+    service = PaperJournalService()
+    service_metrics = service.performance_metrics(
+        pnl_ledger=PnLLedger(), portfolio_max_drawdown=10_000.0
+    )
+    assert service_metrics.max_drawdown == pytest.approx(10_000.0)
+
+
+@contextmanager
+def _fail_next_append(target_name: str):
+    """Inject one OSError on the next append open of a store JSONL file."""
+    orig_open = Path.open
+    fired = {"done": False}
+
+    def mock_open(self: Path, *args, **kwargs):
+        mode = args[0] if args else kwargs.get("mode", "r")
+        if not fired["done"] and "a" in str(mode) and Path(self).name == target_name:
+            fired["done"] = True
+            raise OSError(f"simulated append failure on {target_name}")
+        return orig_open(self, *args, **kwargs)
+
+    with patch.object(Path, "open", mock_open):
+        yield
+
+
+def _seed_open_position(store: FilePaperTradingStore) -> None:
+    mgr = _new_manager()
+    pos, pnl, _ = _open_100k(mgr)
+    store.record_position(pos)
+    store.record_pnl(pnl)
+
+
+@pytest.mark.unit
+def test_dashboard_loader_does_not_write_high_water_state(tmp_path: Path) -> None:
+    """The read-only dashboard loader must never create or change high-water state."""
+    from dashboard import load_paper_journal_data
+
+    store = _store_for(tmp_path)
+    # Cash-only state: compute_portfolio_state would persist a state file by default.
+    store.record_pnl(_legacy_pnl_row())
+    state_path = store.high_water_state_path
+    assert not state_path.exists()
+
+    data = load_paper_journal_data(tmp_path / "crypto")
+    assert data["exists"] is True
+    assert not state_path.exists()
+
+    # Explicit read-only flag also never writes state.
+    store.compute_portfolio_state(CFG, persist_high_water=False)
+    assert not state_path.exists()
+
+    # The default persistent path still writes when explicitly requested.
+    store.compute_portfolio_state(CFG)
+    assert state_path.exists()
+
+    before = state_path.read_bytes()
+    load_paper_journal_data(tmp_path / "crypto")
+    assert state_path.read_bytes() == before
+
+
+@pytest.mark.unit
+def test_rollback_open_reverts_high_water_state_file(tmp_path: Path) -> None:
+    """A failed open that advanced the peak must revert the persisted state file."""
+    cfg = FillConfig(
+        initial_cash=200_000.0,
+        commission_bps=0.0,
+        slippage_bps=0.0,
+        spread_bps=0.0,
+        price_freshness_crypto_seconds=300.0,
+    )
+    store = _store_for(tmp_path)
+    mgr = PaperPortfolioManager(
+        config=cfg,
+        market_id="crypto:binance",
+        quote_currency="USDT",
+        state_store=store,
+    )
+    mgr.apply_open(
+        position_id="pos-btc",
+        trade_id="tr-btc",
+        fill_id="fill-btc",
+        symbol="BTC/USDT",
+        market="crypto:binance",
+        currency="USDT",
+        side=PaperOrderSide.BUY,
+        quantity=1.0,
+        entry_price=100_000.0,
+        fill_price=100_000.0,
+        commission=0.0,
+        slippage=0.0,
+        timestamp=T0,
+        current_price=100_000.0,
+    )
+    t_high = T0 + timedelta(minutes=1)
+    mgr.set_market_price("BTC/USDT", 110_000.0, timestamp=t_high)
+    mgr.snapshot(t_high, strict=True)
+    assert store.get_high_water_state()["peak_equity"] == pytest.approx(210_000.0)
+
+    old_cash = mgr.cash
+    old_peak = mgr._peak_equity
+    old_max_dd = mgr._max_drawdown
+    t_new = T0 + timedelta(minutes=2)
+    pos, pnl, state = mgr.apply_open(
+        position_id="pos-eth",
+        trade_id="tr-eth",
+        fill_id="fill-eth",
+        symbol="ETH/USDT",
+        market="crypto:binance",
+        currency="USDT",
+        side=PaperOrderSide.BUY,
+        quantity=10.0,
+        entry_price=2_000.0,
+        fill_price=2_000.0,
+        commission=0.0,
+        slippage=0.0,
+        timestamp=t_new,
+        current_price=3_500.0,
+    )
+    assert state.peak_equity == pytest.approx(225_000.0)
+    assert store.get_high_water_state()["peak_equity"] == pytest.approx(225_000.0)
+
+    mgr.rollback_open(
+        pos,
+        pnl,
+        old_cash=old_cash,
+        old_peak=old_peak,
+        old_max_drawdown=old_max_dd,
+        had_price=False,
+        old_price=None,
+        had_meta=False,
+        old_meta=None,
+    )
+    assert mgr._peak_equity == pytest.approx(210_000.0)
+    assert store.get_high_water_state()["peak_equity"] == pytest.approx(210_000.0)
+    fresh = _store_for(tmp_path)
+    assert fresh.get_high_water_state()["peak_equity"] == pytest.approx(210_000.0)
+
+
+@pytest.mark.unit
+def test_rollback_close_reverts_high_water_state_file(tmp_path: Path) -> None:
+    """A failed close that advanced the peak must revert the persisted state file."""
+    store = _store_for(tmp_path)
+    mgr = _new_manager(store)
+    pos, pnl, _ = _open_100k(mgr)
+    t_high = T0 + timedelta(minutes=1)
+    mgr.snapshot(t_high, current_prices={"BTC/USDT": (105_000.0, t_high)}, strict=True)
+    assert store.get_high_water_state()["peak_equity"] == pytest.approx(105_000.0)
+
+    old_cash = mgr.cash
+    old_peak = mgr._peak_equity
+    old_max_dd = mgr._max_drawdown
+    t_close = T0 + timedelta(minutes=2)
+    closed, close_pnl, state = mgr.apply_close(
+        pos,
+        trade_id="tr-close",
+        fill_id="fill-close",
+        fill_price=110_000.0,
+        commission=0.0,
+        slippage=0.0,
+        timestamp=t_close,
+    )
+    assert state.peak_equity == pytest.approx(110_000.0)
+    assert store.get_high_water_state()["peak_equity"] == pytest.approx(110_000.0)
+
+    mgr.rollback_close(
+        closed,
+        close_pnl,
+        old_cash=old_cash,
+        old_peak=old_peak,
+        old_max_drawdown=old_max_dd,
+    )
+    assert mgr._peak_equity == pytest.approx(105_000.0)
+    assert store.get_high_water_state()["peak_equity"] == pytest.approx(105_000.0)
+    fresh = _store_for(tmp_path)
+    assert fresh.get_high_water_state()["peak_equity"] == pytest.approx(105_000.0)
+    # The rolled-back position/PnL state is intact (position is open again).
+    assert len(mgr.open_positions()) == 1
+    assert mgr.closed_positions() == ()
+
+
+@pytest.mark.unit
+def test_failed_commit_removes_new_high_water_state_file(tmp_path: Path) -> None:
+    """End-to-end store write failure must roll back the high-water state file."""
+    store = _store_for(tmp_path)
+    settings = get_settings()
+    fill_cfg = FillConfig(initial_cash=100_000.0, commission_bps=0.0, slippage_bps=0.0)
+    orch = PaperTradingOrchestrator(
+        registry=PaperSessionRegistry(),
+        settings=settings,
+        fill_executor=SimulatedFillExecutor(config=fill_cfg),
+    )
+    manager = orch.fill_executor.portfolio_manager
+    row = {
+        "symbol": "BTCUSDT",
+        "market": "crypto:binance",
+        "signal": "buy",
+        "price": 50_000.0,
+        "confidence": 0.9,
+        "timestamp": utc_now(),
+    }
+    before_cash = manager.cash
+
+    with _fail_next_append("positions.jsonl"):
+        results = auto_paper_trade_scanner_results(
+            [row],
+            default_market_id="crypto:binance",
+            store=store,
+            orchestrator=orch,
+            enabled=True,
+        )
+    assert results == ()
+    assert manager.cash == pytest.approx(before_cash)
+    assert manager.open_positions() == ()
+    assert not store.high_water_state_path.exists()
+    assert _store_for(tmp_path).get_high_water_state() is None
+
+
+@pytest.mark.unit
+def test_stale_store_instance_cannot_lower_persisted_peak(tmp_path: Path) -> None:
+    """A stale instance must merge with persisted state before writing."""
+    seed = _store_for(tmp_path)
+    _seed_open_position(seed)
+    store_a = _store_for(tmp_path)
+    store_b = _store_for(tmp_path)  # loaded before any high-water write
+
+    t_high = T0 + timedelta(minutes=1)
+    state_a = store_a.compute_portfolio_state(
+        CFG, current_prices={"BTC/USDT": (110_000.0, t_high)}, strict=True, as_of=t_high
+    )
+    assert state_a.peak_equity == pytest.approx(110_000.0)
+
+    t_fall = T0 + timedelta(minutes=2)
+    state_b = store_b.compute_portfolio_state(
+        CFG, current_prices={"BTC/USDT": (102_000.0, t_fall)}, strict=True, as_of=t_fall
+    )
+    assert state_b.peak_equity == pytest.approx(110_000.0)
+    assert state_b.current_drawdown == pytest.approx(8_000.0)
+    assert state_b.max_drawdown == pytest.approx(8_000.0)
+
+    persisted = _store_for(tmp_path).get_high_water_state()
+    assert persisted is not None
+    assert persisted["peak_equity"] == pytest.approx(110_000.0)
+    assert persisted["max_drawdown"] == pytest.approx(8_000.0)
+
+
+@pytest.mark.unit
+def test_concurrent_compute_portfolio_state_keeps_highest_peak(tmp_path: Path) -> None:
+    """Concurrent store instances never lower the persisted peak equity."""
+    seed = _store_for(tmp_path)
+    _seed_open_position(seed)
+    store_hi = _store_for(tmp_path)
+    store_lo = _store_for(tmp_path)
+    t_obs = T0 + timedelta(minutes=1)
+    barrier = Barrier(2)
+
+    def run(store: FilePaperTradingStore, price: float) -> None:
+        for _ in range(8):
+            barrier.wait(timeout=15)
+            state = store.compute_portfolio_state(
+                CFG,
+                current_prices={"BTC/USDT": (price, t_obs)},
+                strict=True,
+                as_of=t_obs,
+            )
+            assert state.peak_equity >= price
+            assert state.max_drawdown >= 0.0
+            barrier.wait(timeout=15)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(run, store_hi, 115_000.0),
+            pool.submit(run, store_lo, 103_000.0),
+        ]
+        for future in futures:
+            future.result()
+
+    persisted = _store_for(tmp_path).get_high_water_state()
+    assert persisted is not None
+    assert persisted["peak_equity"] == pytest.approx(115_000.0)
+    assert persisted["max_drawdown"] == pytest.approx(12_000.0)

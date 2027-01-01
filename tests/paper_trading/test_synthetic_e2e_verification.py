@@ -49,7 +49,7 @@ def temp_dir() -> Path:
         # Verify it contains only synthetic test files
         for f in resolved.rglob("*"):
             if f.is_file():
-                assert f.suffix in {".jsonl", ".lock", ".tmp", ""}
+                assert f.suffix in {".jsonl", ".json", ".lock", ".tmp", ""}
         shutil.rmtree(resolved, ignore_errors=True)
 
 

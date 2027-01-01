@@ -290,11 +290,20 @@ class PaperJournalService:
         *,
         journal_filter: PaperJournalFilter | None = None,
         pnl_ledger: PnLLedger | None = None,
+        portfolio_max_drawdown: float | None = None,
     ) -> PaperPerformanceMetrics:
-        """Deterministic performance metrics for dashboard/reporting (PAPER-007)."""
+        """Deterministic performance metrics for dashboard/reporting (PAPER-007).
+
+        ``portfolio_max_drawdown`` carries the canonical mark-to-market maximum
+        drawdown from the authoritative portfolio high-water state.
+        """
         entries = self.list_entries(journal_filter=journal_filter)
         ledger = pnl_ledger if pnl_ledger is not None else get_pnl_ledger()
-        return compute_performance_metrics(entries, pnl_entries=ledger.entries())
+        return compute_performance_metrics(
+            entries,
+            pnl_entries=ledger.entries(),
+            portfolio_max_drawdown=portfolio_max_drawdown,
+        )
 
     def list_reviews(self, journal_id: str) -> tuple[PaperJournalReviewNote, ...]:
         return self._store.list_reviews(journal_id)

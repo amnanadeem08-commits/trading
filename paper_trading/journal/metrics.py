@@ -56,6 +56,7 @@ def compute_performance_metrics(
     entries: tuple[PaperJournalEntry, ...],
     *,
     pnl_entries: tuple[PnLLedgerEntry, ...] = (),
+    portfolio_max_drawdown: float | None = None,
 ) -> PaperPerformanceMetrics:
     """Aggregate deterministic paper-trading performance metrics from journal rows."""
     filled = [
@@ -99,9 +100,19 @@ def compute_performance_metrics(
     if rr_values:
         average_risk_reward = sum(rr_values) / len(rr_values)
 
-    max_drawdown: float | None = None
-    if pnl_entries:
-        max_drawdown = max(e.drawdown for e in pnl_entries)
+    # Canonical max drawdown: largest absolute drawdown across trade-transition
+    # PnL rows and complete portfolio valuation observations. Never negative.
+    drawdown_candidates: list[float] = [
+        max(0.0, float(e.drawdown)) for e in pnl_entries if e.drawdown is not None
+    ]
+    portfolio_value: float | None = None
+    if portfolio_max_drawdown is not None:
+        portfolio_value = max(0.0, float(portfolio_max_drawdown))
+        drawdown_candidates.append(portfolio_value)
+    max_drawdown: float | None = (
+        max(drawdown_candidates) if drawdown_candidates else None
+    )
+    portfolio_drawdown_available = portfolio_max_drawdown is not None
 
     accuracy_samples = [_signal_direction_correct(e) for e in closed_rows]
     resolved = [a for a in accuracy_samples if a is not None]
@@ -125,5 +136,7 @@ def compute_performance_metrics(
         average_return_pct=average_return_pct,
         average_risk_reward=average_risk_reward,
         max_drawdown=max_drawdown,
+        portfolio_max_drawdown=portfolio_value,
+        portfolio_drawdown_available=portfolio_drawdown_available,
         signal_accuracy=signal_accuracy,
     )

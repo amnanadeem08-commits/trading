@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Mapping
 from datetime import datetime
@@ -31,6 +32,8 @@ from paper_trading.ledger.pnl_ledger import PnLLedger
 from paper_trading.ledger.position_ledger import PositionLedger
 from paper_trading.market_session import is_crypto_market, is_psx_market
 
+logger = logging.getLogger(__name__)
+
 
 def _is_same_market(m1: str, m2: str) -> bool:
     if is_psx_market(m1) and is_psx_market(m2):
@@ -51,6 +54,7 @@ class PaperPortfolioManager:
         pnl_ledger: PnLLedger | None = None,
         market_id: str | None = None,
         quote_currency: str | None = None,
+        state_store: Any = None,
     ) -> None:
         self._config = config
         self._position_ledger = position_ledger or PositionLedger()
@@ -68,6 +72,8 @@ class PaperPortfolioManager:
             self._cash = config.initial_cash
 
         self._peak_equity = self._restore_peak_equity()
+        self._max_drawdown = self._restore_max_drawdown()
+        self._state_store = state_store
 
     @property
     def cash(self) -> float:
@@ -131,6 +137,79 @@ class PaperPortfolioManager:
             else:
                 candidates.append(pnl.running_equity + pnl.drawdown)
         return max(candidates)
+
+    def _restore_max_drawdown(self) -> float:
+        """Restore the largest observed drawdown from PnL ledger rows (never negative)."""
+        candidates = [0.0]
+        for pnl in self._pnl_ledger.entries():
+            if self._market_id and not _is_same_market(self._market_id, pnl.market):
+                continue
+            candidates.append(max(0.0, pnl.drawdown))
+        return max(candidates)
+
+    def bind_state_store(self, store: Any) -> None:
+        """Bind the durable portfolio store used to persist mark-to-market high-water state."""
+        with self._lock:
+            self._state_store = store
+
+    def restore_high_water_from_store(self, store: Any = None) -> None:
+        """Merge persisted high-water state into this manager (restart / reload recovery)."""
+        with self._lock:
+            target = store if store is not None else self._state_store
+            peak = self._restore_peak_equity()
+            max_dd = self._restore_max_drawdown()
+            if target is not None:
+                stored = target.get_high_water_state()
+                if stored:
+                    peak = max(peak, float(stored.get("peak_equity") or 0.0))
+                    max_dd = max(max_dd, float(stored.get("max_drawdown") or 0.0))
+            self._peak_equity = peak
+            self._max_drawdown = max_dd
+
+    def _discard_store_pending_high_water(self, fill_id: str) -> None:
+        """Discard uncommitted high-water observations after a rolled-back fill."""
+        store = self._state_store
+        discard = getattr(store, "discard_pending_observation", None)
+        if discard is None:
+            return
+        try:
+            discard(fill_id)
+        except Exception:
+            logger.exception(
+                "Failed to discard pending high-water state for fill %s", fill_id
+            )
+
+    def _record_complete_valuation(
+        self,
+        equity: float,
+        timestamp: UTCDateTime,
+        *,
+        defer_key: str | None = None,
+    ) -> tuple[float, float, float]:
+        """Record one complete, valid valuation observation.
+
+        Advances the authoritative mark-to-market high-water mark and maximum
+        drawdown. When ``defer_key`` is given, durable persistence is deferred
+        until that fill's transaction commits. Returns
+        (peak_equity, current_drawdown, max_drawdown).
+        """
+        self._peak_equity = max(self._peak_equity, equity)
+        current_drawdown = max(0.0, self._peak_equity - equity)
+        self._max_drawdown = max(self._max_drawdown, current_drawdown)
+        if self._state_store is not None:
+            peak, max_dd = self._state_store.record_valuation_observation(
+                equity=equity,
+                timestamp=timestamp,
+                valuation_status="marked_to_market",
+                config=self._config,
+                peak_equity=self._peak_equity,
+                max_drawdown=self._max_drawdown,
+                defer_key=defer_key,
+            )
+            self._peak_equity = max(self._peak_equity, peak)
+            self._max_drawdown = max(self._max_drawdown, max_dd)
+            current_drawdown = max(0.0, self._peak_equity - equity)
+        return self._peak_equity, current_drawdown, self._max_drawdown
 
     def set_market_price(
         self,
@@ -450,6 +529,7 @@ class PaperPortfolioManager:
         *,
         old_cash: float,
         old_peak: float,
+        old_max_drawdown: float | None = None,
         had_price: bool,
         old_price: tuple[float, UTCDateTime | None] | None,
         had_meta: bool,
@@ -461,6 +541,11 @@ class PaperPortfolioManager:
             self._pnl_ledger._rollback_append(pnl)
             self._cash = old_cash
             self._peak_equity = old_peak
+            self._max_drawdown = (
+                old_max_drawdown
+                if old_max_drawdown is not None
+                else self._restore_max_drawdown()
+            )
             if had_price and old_price is not None:
                 self._market_prices[position.symbol] = old_price
                 if had_meta and old_meta is not None:
@@ -468,6 +553,7 @@ class PaperPortfolioManager:
             else:
                 self._market_prices.pop(position.symbol, None)
                 self._price_metadata.pop(position.symbol, None)
+            self._discard_store_pending_high_water(pnl.fill_id)
 
     def rollback_close(
         self,
@@ -476,6 +562,7 @@ class PaperPortfolioManager:
         *,
         old_cash: float,
         old_peak: float,
+        old_max_drawdown: float | None = None,
     ) -> None:
         """Undo an in-memory close when durable persistence fails."""
         with self._lock:
@@ -483,6 +570,12 @@ class PaperPortfolioManager:
             self._pnl_ledger._rollback_append(pnl)
             self._cash = old_cash
             self._peak_equity = old_peak
+            self._max_drawdown = (
+                old_max_drawdown
+                if old_max_drawdown is not None
+                else self._restore_max_drawdown()
+            )
+            self._discard_store_pending_high_water(pnl.fill_id)
 
     def apply_open(
         self,
@@ -610,6 +703,7 @@ class PaperPortfolioManager:
 
             old_cash = self._cash
             old_peak = self._peak_equity
+            old_max_drawdown = self._max_drawdown
             had_price = symbol in self._market_prices
             old_price = self._market_prices.get(symbol)
             had_meta = symbol in self._price_metadata
@@ -632,6 +726,7 @@ class PaperPortfolioManager:
                 else:
                     self._peak_equity = max(self._peak_equity, equity)
                     drawdown = max(0.0, self._peak_equity - equity)
+                    self._max_drawdown = max(self._max_drawdown, drawdown)
 
                 pnl_row = PnLLedgerEntry(
                     trade_id=trade_id,
@@ -650,13 +745,16 @@ class PaperPortfolioManager:
                     fill_id=fill_id,
                 )
                 self._pnl_ledger.append(pnl_row)
-                return position, pnl_row, self.snapshot(timestamp)
+                return position, pnl_row, self.snapshot(
+                    timestamp, _defer_high_water_key=fill_id
+                )
             except Exception:
                 self._position_ledger._rollback_append(position)
                 if pnl_row is not None:
                     self._pnl_ledger._rollback_append(pnl_row)
                 self._cash = old_cash
                 self._peak_equity = old_peak
+                self._max_drawdown = old_max_drawdown
                 if had_price:
                     self._market_prices[symbol] = old_price  # type: ignore[assignment]
                 else:
@@ -665,6 +763,7 @@ class PaperPortfolioManager:
                     self._price_metadata[symbol] = old_meta  # type: ignore[assignment]
                 else:
                     self._price_metadata.pop(symbol, None)
+                self._discard_store_pending_high_water(fill_id)
                 raise
 
     def apply_close(
@@ -718,6 +817,7 @@ class PaperPortfolioManager:
                 )
             old_cash = self._cash
             old_peak = self._peak_equity
+            old_max_drawdown = self._max_drawdown
             closed: PositionLedgerEntry | None = None
             pnl_row: PnLLedgerEntry | None = None
             try:
@@ -753,6 +853,7 @@ class PaperPortfolioManager:
                 else:
                     self._peak_equity = max(self._peak_equity, equity)
                     drawdown = max(0.0, self._peak_equity - equity)
+                    self._max_drawdown = max(self._max_drawdown, drawdown)
 
                 pnl_row = PnLLedgerEntry(
                     trade_id=trade_id,
@@ -771,7 +872,9 @@ class PaperPortfolioManager:
                     fill_id=fill_id,
                 )
                 self._pnl_ledger.append(pnl_row)
-                return closed, pnl_row, self.snapshot(timestamp)
+                return closed, pnl_row, self.snapshot(
+                    timestamp, _defer_high_water_key=fill_id
+                )
             except Exception:
                 if closed is not None:
                     self._position_ledger._rollback_append(closed)
@@ -779,6 +882,8 @@ class PaperPortfolioManager:
                     self._pnl_ledger._rollback_append(pnl_row)
                 self._cash = old_cash
                 self._peak_equity = old_peak
+                self._max_drawdown = old_max_drawdown
+                self._discard_store_pending_high_water(fill_id)
                 raise
 
     def snapshot(
@@ -788,6 +893,7 @@ class PaperPortfolioManager:
         current_prices: Mapping[str, float | tuple[float, UTCDateTime | None]] | None = None,
         strict: bool = False,
         max_age_seconds: float | None = None,
+        _defer_high_water_key: str | None = None,
     ) -> PaperPortfolioState:
         """Capture the current portfolio state with mark-to-market valuation."""
         with self._lock:
@@ -799,10 +905,16 @@ class PaperPortfolioManager:
                 max_age_seconds=max_age_seconds,
                 as_of=timestamp,
             )
-            # Complete valuations advance the high-water mark so a stale peak can
-            # never exceed current equity or understate a later drawdown.
+            # Only complete, valid, fresh valuations advance the authoritative
+            # high-water mark. Incomplete/stale/invalid valuations never do.
             if val_status != "incomplete":
-                self._peak_equity = max(self._peak_equity, equity)
+                peak_equity, current_drawdown, max_drawdown = self._record_complete_valuation(
+                    equity, timestamp, defer_key=_defer_high_water_key
+                )
+            else:
+                peak_equity = self._peak_equity
+                current_drawdown = None
+                max_drawdown = self._max_drawdown
             margin_used = sum(p.quantity * p.fill_price for p in open_rows)
             return PaperPortfolioState(
                 cash=self._cash,
@@ -811,7 +923,9 @@ class PaperPortfolioManager:
                 free_margin=equity - margin_used,
                 open_positions=open_rows,
                 closed_positions=closed_rows,
-                peak_equity=self._peak_equity,
+                peak_equity=peak_equity,
+                current_drawdown=current_drawdown,
+                max_drawdown=max_drawdown,
                 updated_at=timestamp,
                 unrealized_pnl=unrealized,
                 valuation_status=val_status,

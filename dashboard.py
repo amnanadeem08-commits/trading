@@ -1617,6 +1617,36 @@ def render_backtester_page() -> None:
             )
 
 
+def _canonical_portfolio_max_drawdown(
+    store: FilePaperTradingStore,
+    positions: tuple[Any, ...],
+    pnl_entries: tuple[Any, ...],
+) -> tuple[float | None, str | None]:
+    """Return the market/quote-scoped canonical drawdown and its scope key.
+
+    Read-only. Returns (None, None) when no unambiguous matching scope exists.
+    """
+    states = store.list_high_water_states()
+    if not states:
+        return None, None
+    record_keys: set[str] = set()
+    for item in (*positions, *pnl_entries):
+        market = getattr(item, "market", None)
+        currency = getattr(item, "currency", None)
+        if market and currency:
+            record_keys.add(f"{market.strip().lower()}|{currency.strip().upper()}")
+    matched = [states[key] for key in record_keys if key in states]
+    if len(matched) == 1:
+        entry = matched[0]
+        return float(entry["max_drawdown"]), next(
+            key for key in record_keys if key in states
+        )
+    if not record_keys and len(states) == 1:
+        key, entry = next(iter(states.items()))
+        return float(entry["max_drawdown"]), key
+    return None, None
+
+
 def load_paper_journal_data(storage_dir: Path) -> dict[str, Any]:
     """Read-only loader for paper trading storage files without modifying state."""
     if not storage_dir.exists():
@@ -1640,9 +1670,12 @@ def load_paper_journal_data(storage_dir: Path) -> dict[str, Any]:
             "equity": 100_000.0,
             "unrealized_pnl": 0.0,
             "val_status": "empty",
+            "performance_metrics": None,
         }
 
     try:
+        from paper_trading.journal.metrics import compute_performance_metrics
+
         store = FilePaperTradingStore(base_dir=storage_dir)
         report = store.verify_integrity()
         orders = store.list_orders()
@@ -1658,13 +1691,24 @@ def load_paper_journal_data(storage_dir: Path) -> dict[str, Any]:
         unrealized = 0.0
         val_status = "unpriced" if open_pos else "marked_to_market"
         try:
-            port_state = store.compute_portfolio_state(strict=False)
+            port_state = store.compute_portfolio_state(
+                strict=False, persist_high_water=False
+            )
             cash = port_state.cash
             equity = port_state.equity
             unrealized = port_state.unrealized_pnl
             val_status = port_state.valuation_status
         except Exception:
             pass
+
+        portfolio_max_drawdown, drawdown_scope = _canonical_portfolio_max_drawdown(
+            store, positions, pnl_entries
+        )
+        performance_metrics = compute_performance_metrics(
+            journal_entries,
+            pnl_entries=pnl_entries,
+            portfolio_max_drawdown=portfolio_max_drawdown,
+        )
 
         return {
             "exists": True,
@@ -1686,6 +1730,8 @@ def load_paper_journal_data(storage_dir: Path) -> dict[str, Any]:
             "equity": equity,
             "unrealized_pnl": unrealized,
             "val_status": val_status,
+            "performance_metrics": performance_metrics,
+            "drawdown_scope": drawdown_scope,
         }
     except Exception as exc:
         return {
@@ -1709,6 +1755,7 @@ def load_paper_journal_data(storage_dir: Path) -> dict[str, Any]:
             "equity": 100_000.0,
             "unrealized_pnl": 0.0,
             "val_status": "error",
+            "performance_metrics": None,
         }
 
 
@@ -1755,6 +1802,25 @@ def render_journal_page() -> None:
     card2.metric("Active Positions", f"{open_trades}")
     card3.metric("Realized PnL", f"${realized_pnl:+,.2f}")
     card4.metric("Virtual Cash", f"${cash:,.2f}")
+
+    _journal_metrics = journal_data.get("performance_metrics")
+    if _journal_metrics is not None:
+        if _journal_metrics.portfolio_drawdown_available:
+            st.caption(
+                f"**Max Drawdown (mark-to-market):** "
+                f"${_journal_metrics.portfolio_max_drawdown:,.2f}"
+            )
+        else:
+            _trade_dd = _journal_metrics.max_drawdown
+            _fallback = (
+                f" Trade-transition max drawdown: ${_trade_dd:,.2f}."
+                if _trade_dd is not None
+                else ""
+            )
+            st.caption(
+                "**Max Drawdown (mark-to-market):** Unavailable — portfolio "
+                f"accounting state not found for this scope.{_fallback}"
+            )
 
     if journal_data["exists"]:
         if journal_data["is_clean"]:

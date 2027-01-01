@@ -182,6 +182,7 @@ class FilePaperTradingStore:
         pnl_filename: str = "pnl.jsonl",
         journal_filename: str = "journal.jsonl",
         transactions_filename: str = "transactions.jsonl",
+        high_water_filename: str = "high_water_state.json",
         lock_timeout: float = 10.0,
     ) -> None:
         self._base_dir = Path(base_dir).resolve()
@@ -194,6 +195,7 @@ class FilePaperTradingStore:
         self._pnl_path = self._base_dir / pnl_filename
         self._journal_path = self._base_dir / journal_filename
         self._transactions_path = self._base_dir / transactions_filename
+        self._high_water_path = self._base_dir / high_water_filename
         self._quarantine_path = self._base_dir / "quarantine.jsonl"
         self._lock_path = self._base_dir / ".store.lock"
 
@@ -211,6 +213,12 @@ class FilePaperTradingStore:
         self._market_prices: dict[str, tuple[float, UTCDateTime | None]] = {}
         self._price_metadata: dict[str, dict[str, Any]] = {}
         self._peak_equity: float | None = None
+        self._max_drawdown: float = 0.0
+        self._last_equity: float | None = None
+        self._high_water_scopes: dict[str, dict[str, Any]] = {}
+        # Uncommitted high-water observations keyed by fill_id. They become
+        # durable only when the owning transaction commits.
+        self._pending_high_water: dict[str, list[dict[str, Any]]] = {}
 
         # In-memory indexes populated upon load
         self._orders: list[PaperOrderRequest] = []
@@ -268,6 +276,10 @@ class FilePaperTradingStore:
         return self._quarantine_path
 
     @property
+    def high_water_state_path(self) -> Path:
+        return self._high_water_path
+
+    @property
     def corrupted_records(self) -> tuple[CorruptedRecordInfo, ...]:
         return tuple(self._corrupted_records)
 
@@ -310,6 +322,8 @@ class FilePaperTradingStore:
             self._journal_entries_by_id.clear()
             self._corrupted_records.clear()
             self._peak_equity = None
+            self._max_drawdown = 0.0
+            self._last_equity = None
             self._load_from_disk()
             for tid, meta in in_memory_only_unresolved.items():
                 if tid not in self._transaction_effective_statuses:
@@ -380,6 +394,8 @@ class FilePaperTradingStore:
 
     def _load_from_disk(self) -> None:
         """Replay all JSONL transaction files from disk."""
+        # Authoritative durable portfolio high-water state (missing legacy file is safe).
+        self._load_high_water_state()
         # 0. Transaction log (used for atomicity and crash recovery).
         # Fallback quarantine markers load first so a later WAL terminal marker
         # (committed/aborted) can still override them.
@@ -1299,6 +1315,7 @@ class FilePaperTradingStore:
                 and all_journals_existing
             ):
                 # Fully idempotent retry of an already committed bundle.
+                self._flush_pending_for_fill_ids(pnl.fill_id, position.fill_id)
                 return (
                     existing_order,
                     existing_fill,
@@ -1370,6 +1387,7 @@ class FilePaperTradingStore:
             try:
                 _fsync_write(self._transactions_path, started_line)
             except OSError as exc:
+                self._discard_pending_for_fill_ids(pnl.fill_id, position.fill_id)
                 raise PaperTransactionError(
                     f"Atomic transaction append failed: {exc}",
                     outcome=TransactionOutcome.NOT_COMMITTED,
@@ -1395,6 +1413,10 @@ class FilePaperTradingStore:
                     record_identity,
                     reason=f"Atomic transaction append failed: {exc}",
                 )
+                if outcome == TransactionOutcome.COMMITTED:
+                    self._flush_pending_for_fill_ids(pnl.fill_id, position.fill_id)
+                elif outcome == TransactionOutcome.NOT_COMMITTED:
+                    self._discard_pending_for_fill_ids(pnl.fill_id, position.fill_id)
                 raise PaperTransactionError(
                     f"Atomic transaction append failed: {exc}",
                     outcome=outcome,
@@ -1411,6 +1433,10 @@ class FilePaperTradingStore:
                     record_identity,
                     reason=f"Atomic transaction commit marker failed: {exc}",
                 )
+                if outcome == TransactionOutcome.COMMITTED:
+                    self._flush_pending_for_fill_ids(pnl.fill_id, position.fill_id)
+                elif outcome == TransactionOutcome.NOT_COMMITTED:
+                    self._discard_pending_for_fill_ids(pnl.fill_id, position.fill_id)
                 raise PaperTransactionError(
                     f"Atomic transaction commit marker failed: {exc}",
                     outcome=outcome,
@@ -1455,6 +1481,7 @@ class FilePaperTradingStore:
                 self._journal_entries_by_id[j.journal_id] = j
                 recorded_j.append(j)
 
+            self._flush_pending_for_fill_ids(pnl.fill_id, position.fill_id)
             return (
                 existing_order or order,
                 existing_fill or fill,
@@ -1780,6 +1807,10 @@ class FilePaperTradingStore:
                             and any(p.fill_id == pnl_fill_id for p in self._pnl_entries)
                             and all(j in self._journal_entries_by_id for j in journal_ids)
                         )
+                        if committed:
+                            self._flush_pending_for_fill_ids(pnl_fill_id, fill_id)
+                        else:
+                            self._discard_pending_for_fill_ids(pnl_fill_id, fill_id)
                         return (
                             TransactionOutcome.COMMITTED
                             if committed
@@ -1822,6 +1853,10 @@ class FilePaperTradingStore:
                     self.reload()
                     if self._corrupted_records:
                         return TransactionOutcome.UNKNOWN
+                if outcome == TransactionOutcome.COMMITTED:
+                    self._flush_pending_for_fill_ids(pnl_fill_id, fill_id)
+                elif outcome == TransactionOutcome.NOT_COMMITTED:
+                    self._discard_pending_for_fill_ids(pnl_fill_id, fill_id)
                 return outcome
             except Exception:
                 return TransactionOutcome.UNKNOWN
@@ -1958,6 +1993,13 @@ class FilePaperTradingStore:
                 outcomes[tid] = outcome
                 self._unresolved_transactions.pop(tid, None)
                 self._transaction_effective_statuses[tid] = status
+                pnl_ids = list(identity.get("pnl", []))
+                records_meta = meta.get("records") or {}
+                pnl_ids.extend(records_meta.get("pnl", []))
+                if outcome == TransactionOutcome.COMMITTED:
+                    self._flush_pending_for_fill_ids(*pnl_ids)
+                elif outcome == TransactionOutcome.NOT_COMMITTED:
+                    self._discard_pending_for_fill_ids(*pnl_ids)
             try:
                 self.reload()
             except Exception:
@@ -2126,6 +2168,325 @@ class FilePaperTradingStore:
             self._transaction_log = remaining
             return removed
 
+    # -------------------------------------------------------------------------
+    # Durable Portfolio High-Water State
+    # -------------------------------------------------------------------------
+
+    def _high_water_scope_key(self) -> str:
+        """Isolation key for durable high-water state inside this store directory."""
+        market = (self._market_id or "*").strip().lower()
+        currency = (self._quote_currency or "*").strip().upper()
+        return f"{market}|{currency}"
+
+    def _load_high_water_state(self) -> None:
+        """Load the compact high-water state file. Missing legacy state is safe.
+
+        A corrupted state file fails closed and never silently resets historical
+        peak equity.
+        """
+        self._high_water_scopes = {}
+        self._peak_equity = None
+        self._max_drawdown = 0.0
+        self._last_equity = None
+        if not self._high_water_path.exists():
+            return
+        try:
+            raw = self._high_water_path.read_text(encoding="utf-8")
+            data = json.loads(raw) if raw.strip() else {}
+            if not isinstance(data, dict):
+                raise ValueError("root must be a JSON object")
+            scopes = data.get("scopes", {})
+            if not isinstance(scopes, dict):
+                raise ValueError("scopes must be a JSON object")
+            validated: dict[str, dict[str, Any]] = {}
+            for key, entry in scopes.items():
+                if not isinstance(key, str) or not isinstance(entry, dict):
+                    raise ValueError("invalid scope entry")
+                peak = entry.get("peak_equity")
+                max_dd = entry.get("max_drawdown", 0.0)
+                equity = entry.get("equity")
+                updated_at = entry.get("updated_at")
+                for label, value in (("peak_equity", peak), ("max_drawdown", max_dd)):
+                    if (
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not math.isfinite(float(value))
+                        or float(value) < 0.0
+                    ):
+                        raise ValueError(f"invalid {label}")
+                if float(peak) <= 0.0:
+                    raise ValueError("peak_equity must be positive")
+                if equity is not None and (
+                    isinstance(equity, bool)
+                    or not isinstance(equity, (int, float))
+                    or not math.isfinite(float(equity))
+                ):
+                    raise ValueError("invalid equity")
+                if updated_at is not None and not isinstance(updated_at, str):
+                    raise ValueError("invalid updated_at")
+                validated[key] = {
+                    "peak_equity": float(peak),
+                    "max_drawdown": float(max_dd),
+                    "equity": float(equity) if equity is not None else None,
+                    "updated_at": updated_at,
+                }
+            self._high_water_scopes = validated
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            raise PaperStorageError(
+                f"Corrupted high-water state file {self._high_water_path}: {exc}. "
+                "Historical peak equity is not reset; repair or remove the file explicitly."
+            ) from exc
+
+        scoped = self._high_water_scopes.get(self._high_water_scope_key())
+        if scoped is not None:
+            self._peak_equity = float(scoped["peak_equity"])
+            self._max_drawdown = float(scoped["max_drawdown"])
+            self._last_equity = scoped.get("equity")
+
+    def _write_high_water_state_locked(self) -> None:
+        """Atomically write the compact high-water state file (caller holds process lock)."""
+        self._high_water_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = self._high_water_path.with_name(self._high_water_path.name + ".tmp")
+        payload = {"version": 1, "scopes": self._high_water_scopes}
+        try:
+            with tmp_path.open("w", encoding="utf-8") as f:
+                json.dump(payload, f, sort_keys=True)
+                f.write("\n")
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, self._high_water_path)
+        except OSError as exc:
+            raise PaperStorageError(
+                f"Failed to persist high-water state to {self._high_water_path}: {exc}"
+            ) from exc
+
+    def _persist_observation_locked(
+        self,
+        equity: float,
+        peak_equity: float,
+        max_drawdown: float,
+        timestamp: UTCDateTime | None,
+    ) -> tuple[float, float, bool]:
+        """Idempotently persist one complete valuation observation for this scope.
+
+        Re-reads the persisted high-water file under the cross-process lock before
+        writing, so a stale in-memory instance cannot overwrite a higher persisted
+        peak equity or maximum drawdown. Returns (peak_equity, max_drawdown, written).
+        """
+        key = self._high_water_scope_key()
+        with self._process_lock:
+            self._load_high_water_state()
+            existing = self._high_water_scopes.get(key)
+            if existing is not None:
+                peak_equity = max(float(peak_equity), float(existing["peak_equity"]))
+                max_drawdown = max(float(max_drawdown), float(existing["max_drawdown"]))
+            updated_at = timestamp.isoformat() if timestamp is not None else None
+            if existing is not None:
+                if (
+                    float(existing["peak_equity"]) == float(peak_equity)
+                    and float(existing["max_drawdown"]) == float(max_drawdown)
+                    and existing.get("equity") is not None
+                    and float(existing["equity"]) == float(equity)
+                ):
+                    self._peak_equity = float(existing["peak_equity"])
+                    self._max_drawdown = float(existing["max_drawdown"])
+                    self._last_equity = float(existing["equity"])
+                    return self._peak_equity, self._max_drawdown, False
+                if updated_at is None:
+                    updated_at = existing.get("updated_at")
+            candidate = {
+                "peak_equity": float(peak_equity),
+                "max_drawdown": float(max_drawdown),
+                "equity": float(equity),
+                "updated_at": updated_at,
+            }
+            self._high_water_scopes[key] = candidate
+            self._write_high_water_state_locked()
+            self._peak_equity = candidate["peak_equity"]
+            self._max_drawdown = candidate["max_drawdown"]
+            self._last_equity = candidate["equity"]
+            return self._peak_equity, self._max_drawdown, True
+
+    def _peak_from_pnl(self, config: FillConfig | None = None) -> float:
+        peak = config.initial_cash if config is not None else 0.0
+        for pnl in self._pnl_entries:
+            if self._market_id and not _is_same_market(self._market_id, pnl.market):
+                continue
+            if pnl.peak_equity is not None:
+                peak = max(peak, pnl.peak_equity)
+            else:
+                peak = max(peak, pnl.running_equity + pnl.drawdown)
+        return max(0.0, peak)
+
+    def _max_drawdown_from_pnl(self) -> float:
+        max_dd = 0.0
+        for pnl in self._pnl_entries:
+            if self._market_id and not _is_same_market(self._market_id, pnl.market):
+                continue
+            max_dd = max(max_dd, max(0.0, pnl.drawdown))
+        return max_dd
+
+    def get_high_water_state(self) -> dict[str, Any] | None:
+        """Return persisted high-water state for this store scope, or None if absent."""
+        with self._lock:
+            scoped = self._high_water_scopes.get(self._high_water_scope_key())
+            if scoped is None:
+                return None
+            return {
+                "peak_equity": float(scoped["peak_equity"]),
+                "max_drawdown": float(scoped["max_drawdown"]),
+                "equity": (
+                    float(scoped["equity"]) if scoped.get("equity") is not None else None
+                ),
+            }
+
+    def list_high_water_states(self) -> dict[str, dict[str, Any]]:
+        """Return read-only copies of all persisted high-water scopes (no writes)."""
+        with self._lock:
+            return {
+                key: {
+                    "peak_equity": float(entry["peak_equity"]),
+                    "max_drawdown": float(entry["max_drawdown"]),
+                    "equity": (
+                        float(entry["equity"])
+                        if entry.get("equity") is not None
+                        else None
+                    ),
+                }
+                for key, entry in self._high_water_scopes.items()
+            }
+
+    def _pending_high_water_bounds(self, key: str) -> tuple[float, float]:
+        """Return the largest uncommitted peak and max drawdown for one scope."""
+        peak = 0.0
+        max_dd = 0.0
+        for observations in self._pending_high_water.values():
+            for obs in observations:
+                if obs.get("scope") == key:
+                    peak = max(peak, float(obs["peak_equity"]))
+                    max_dd = max(max_dd, float(obs["max_drawdown"]))
+        return peak, max_dd
+
+    def discard_pending_observation(self, fill_id: str) -> None:
+        """Discard uncommitted high-water observations for a failed fill.
+
+        No state file write occurs; persisted state stays exactly as it was.
+        """
+        if not fill_id:
+            return
+        with self._lock, self._process_lock:
+            removed = self._pending_high_water.pop(fill_id, None)
+            if removed:
+                self._load_high_water_state()
+
+    def _discard_pending_for_fill_ids(self, *fill_ids: str) -> None:
+        for fill_id in dict.fromkeys(fid for fid in fill_ids if fid):
+            self.discard_pending_observation(fill_id)
+
+    def _flush_pending_observations(self, fill_id: str) -> None:
+        """Persist buffered high-water observations for one committed fill."""
+        if not fill_id:
+            return
+        with self._lock, self._process_lock:
+            observations = self._pending_high_water.get(fill_id)
+            if not observations:
+                return
+            for idx, obs in enumerate(observations):
+                if obs.get("scope") != self._high_water_scope_key():
+                    continue
+                try:
+                    self._persist_observation_locked(
+                        float(obs["equity"]),
+                        float(obs["peak_equity"]),
+                        float(obs["max_drawdown"]),
+                        obs.get("updated_at"),
+                    )
+                except Exception:
+                    self._pending_high_water[fill_id] = list(observations[idx:])
+                    raise
+            self._pending_high_water.pop(fill_id, None)
+
+    def _flush_pending_for_fill_ids(self, *fill_ids: str) -> None:
+        for fill_id in dict.fromkeys(fid for fid in fill_ids if fid):
+            self._flush_pending_observations(fill_id)
+
+    def record_valuation_observation(
+        self,
+        equity: float,
+        timestamp: UTCDateTime | None = None,
+        *,
+        valuation_status: str = "marked_to_market",
+        config: FillConfig | None = None,
+        peak_equity: float | None = None,
+        max_drawdown: float | None = None,
+        defer_key: str | None = None,
+    ) -> tuple[float, float]:
+        """Explicitly record one portfolio valuation observation for this store scope.
+
+        Only complete valuations advance the authoritative high-water mark.
+        Incomplete, stale or invalid valuations are rejected as no-ops and never
+        advance peak equity or maximum drawdown. Returns (peak_equity, max_drawdown).
+        """
+        if (
+            isinstance(equity, bool)
+            or not isinstance(equity, (int, float))
+            or not math.isfinite(float(equity))
+        ):
+            raise PaperValuationError(
+                f"Invalid portfolio valuation equity: {equity}",
+                symbol="PORTFOLIO",
+                reason="invalid_equity",
+            )
+        eq = float(equity)
+        ts = timestamp or utc_now()
+        with self._lock, self._process_lock:
+            if self._transaction_depth == 0:
+                self.reload()
+            scope_key = self._high_water_scope_key()
+            pending_peak, pending_max_dd = self._pending_high_water_bounds(scope_key)
+            if valuation_status == "incomplete":
+                base_peak = max(
+                    self._peak_equity or 0.0,
+                    self._peak_from_pnl(config),
+                    pending_peak,
+                )
+                return base_peak, max(
+                    self._max_drawdown,
+                    self._max_drawdown_from_pnl(),
+                    pending_max_dd,
+                )
+            base_peak = max(
+                self._peak_equity or 0.0,
+                self._peak_from_pnl(config),
+                float(peak_equity or 0.0),
+                pending_peak,
+            )
+            new_peak = max(base_peak, eq)
+            base_max_dd = max(
+                self._max_drawdown,
+                self._max_drawdown_from_pnl(),
+                float(max_drawdown or 0.0),
+                pending_max_dd,
+            )
+            current_dd = max(0.0, new_peak - eq)
+            new_max_dd = max(base_max_dd, current_dd)
+            if defer_key is not None:
+                self._pending_high_water.setdefault(defer_key, []).append(
+                    {
+                        "scope": scope_key,
+                        "equity": eq,
+                        "peak_equity": new_peak,
+                        "max_drawdown": new_max_dd,
+                        "updated_at": ts,
+                    }
+                )
+                self._peak_equity = new_peak
+                self._max_drawdown = new_max_dd
+                self._last_equity = eq
+                return new_peak, new_max_dd
+            peak, max_dd, _ = self._persist_observation_locked(eq, new_peak, new_max_dd, ts)
+            return peak, max_dd
+
     def compute_portfolio_state(
         self,
         config: FillConfig | None = None,
@@ -2134,8 +2495,13 @@ class FilePaperTradingStore:
         strict: bool = False,
         max_age_seconds: float | None = None,
         as_of: UTCDateTime | None = None,
+        persist_high_water: bool = True,
     ) -> PaperPortfolioState:
-        """Compute the current portfolio state from durably recorded positions and PnL with mark-to-market equity."""
+        """Compute the current portfolio state from durably recorded positions and PnL with mark-to-market equity.
+
+        Set ``persist_high_water=False`` for read-only callers: the persisted
+        high-water state is read but never written.
+        """
         cfg = config or FillConfig()
         with self._lock:
             target_market = self._market_id
@@ -2150,6 +2516,7 @@ class FilePaperTradingStore:
 
             cash = cfg.initial_cash
             peak_equity = cfg.initial_cash
+            max_drawdown = 0.0
 
             relevant_positions = [
                 p for p in self._positions
@@ -2160,15 +2527,31 @@ class FilePaperTradingStore:
                 if target_market is None or _is_same_market(target_market, p.market)
             ]
 
-            # Restore high-water mark from authoritative PnL rows and any
-            # complete valuation already observed by this store.
+            # Re-read persisted high-water state under the cross-process lock so
+            # this computation never uses a stale in-memory peak.
+            with self._process_lock:
+                self._load_high_water_state()
+
+            # Restore high-water mark from authoritative PnL rows and durable
+            # mark-to-market high-water state for this isolated store scope.
             for pnl in relevant_pnl:
+                max_drawdown = max(max_drawdown, max(0.0, pnl.drawdown))
                 if pnl.peak_equity is not None:
                     peak_equity = max(peak_equity, pnl.peak_equity)
                 else:
                     peak_equity = max(peak_equity, pnl.running_equity + pnl.drawdown)
+            scoped = self._high_water_scopes.get(self._high_water_scope_key())
+            if scoped is not None:
+                peak_equity = max(peak_equity, float(scoped["peak_equity"]))
+                max_drawdown = max(max_drawdown, float(scoped["max_drawdown"]))
             if self._peak_equity is not None:
                 peak_equity = max(peak_equity, self._peak_equity)
+            max_drawdown = max(max_drawdown, self._max_drawdown)
+            pending_peak, pending_max_dd = self._pending_high_water_bounds(
+                self._high_water_scope_key()
+            )
+            peak_equity = max(peak_equity, pending_peak)
+            max_drawdown = max(max_drawdown, pending_max_dd)
 
             # Replay cash flow from fills
             for pos in relevant_positions:
@@ -2292,7 +2675,16 @@ class FilePaperTradingStore:
             margin_used = sum(p.quantity * p.fill_price for p in open_rows)
             if val_status != "incomplete":
                 peak_equity = max(peak_equity, equity)
-                self._peak_equity = peak_equity
+                current_drawdown = max(0.0, peak_equity - equity)
+                max_drawdown = max(max_drawdown, current_drawdown)
+                if persist_high_water:
+                    peak_equity, max_drawdown, _ = self._persist_observation_locked(
+                        equity, peak_equity, max_drawdown, now
+                    )
+                    current_drawdown = max(0.0, peak_equity - equity)
+                    max_drawdown = max(max_drawdown, current_drawdown)
+            else:
+                current_drawdown = None
 
             return PaperPortfolioState(
                 cash=cash,
@@ -2302,6 +2694,8 @@ class FilePaperTradingStore:
                 open_positions=open_rows,
                 closed_positions=closed_rows,
                 peak_equity=peak_equity,
+                current_drawdown=current_drawdown,
+                max_drawdown=max_drawdown,
                 updated_at=now,
                 unrealized_pnl=unrealized_pnl,
                 valuation_status=val_status,

@@ -311,7 +311,8 @@ def auto_paper_trade_scanner_results(
                         existing_pnl_ids.add(stored_pnl.trade_id)
 
                 portfolio_mgr._cash = portfolio_mgr._recompute_cash()
-                portfolio_mgr._peak_equity = portfolio_mgr._restore_peak_equity()
+                portfolio_mgr.bind_state_store(resolved_store)
+                portfolio_mgr.restore_high_water_from_store(resolved_store)
 
             # Phase 1: Ingest current market prices for ALL rows (including HOLD, NEUTRAL, BUY, SELL)
             for row in row_items:
@@ -513,6 +514,7 @@ def auto_paper_trade_scanner_results(
                         with resolved_store._lock, resolved_store._process_lock:
                             old_cash = portfolio_manager.cash
                             old_peak = portfolio_manager._peak_equity
+                            old_max_drawdown = portfolio_manager._max_drawdown
                             old_price = portfolio_manager.get_market_price(signal.symbol_id)
                             old_meta = portfolio_manager.get_market_price_metadata(signal.symbol_id)
                             had_price = old_price is not None
@@ -679,6 +681,7 @@ def auto_paper_trade_scanner_results(
                                                 fill_result.pnl_entry,
                                                 old_cash=old_cash,
                                                 old_peak=old_peak,
+                                                old_max_drawdown=old_max_drawdown,
                                             )
                                         else:
                                             portfolio_manager.rollback_open(
@@ -686,6 +689,7 @@ def auto_paper_trade_scanner_results(
                                                 fill_result.pnl_entry,
                                                 old_cash=old_cash,
                                                 old_peak=old_peak,
+                                                old_max_drawdown=old_max_drawdown,
                                                 had_price=had_price,
                                                 old_price=old_price,
                                                 had_meta=had_meta,

@@ -18,6 +18,10 @@ class PaperPortfolioState(PlatformModel):
     open_positions: tuple[PositionLedgerEntry, ...] = ()
     closed_positions: tuple[PositionLedgerEntry, ...] = ()
     peak_equity: float = Field(gt=0.0)
+    # None means the valuation is incomplete or stale and current drawdown is
+    # not authoritative. Historical max_drawdown stays available.
+    current_drawdown: float | None = Field(default=None, ge=0.0)
+    max_drawdown: float = Field(default=0.0, ge=0.0)
     updated_at: UTCDateTime = Field(default_factory=utc_now)
     unrealized_pnl: float = 0.0
     valuation_status: str = "book_value"

@@ -1,0 +1,214 @@
+{
+  "manifest": "M3 P4 portfolio accounting remediation backup manifest",
+  "generated_at": "2026-12-31T10:32:25.258506+00:00",
+  "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+  "hash_algorithm": "sha256",
+  "files": [
+    {
+      "path": "paper_trading/contracts/portfolio.py",
+      "current_sha256": "331accf37de078cbf084789339fcb845d70bb9fe1cd5cc3fadced412b7f4f417",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "276d944d46d4e9406227c0f7badc929def888949fa703d0aa5a45960db250ba7",
+      "backups": [
+        {
+          "file": "backups/paper_trading_contracts_portfolio.py.bak.20261231-132337",
+          "sha256": "276d944d46d4e9406227c0f7badc929def888949fa703d0aa5a45960db250ba7",
+          "exists": true
+        },
+        {
+          "file": "backups/paper_trading_contracts_portfolio.py.bak.20261231-150418",
+          "sha256": "23dfb2c84778fc9db98308061e4794c28d18ca01d0ab36f7b2d779e8d2558356",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "paper_trading/contracts/journal.py",
+      "current_sha256": "920ae25a22cb1ee69ad9c7264d989c67afbe5a11455f64d6a70f7963624fa020",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "d7f1a53a41405ef3008bd48b7038c3485b5a1c705994b0cb7206898121ea4d29",
+      "backups": [
+        {
+          "file": "backups/paper_trading_contracts_journal.py.bak.20261231-150418",
+          "sha256": "d7f1a53a41405ef3008bd48b7038c3485b5a1c705994b0cb7206898121ea4d29",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "paper_trading/portfolio/manager.py",
+      "current_sha256": "2af03151d1296b598b1a7358c3f6cf2c2337a9574423c2ec196ec737ce29a22f",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "415437f8e71c2d5e4e526d8e1c02496d4384d6e445a1f2f8250849f1920ffa86",
+      "backups": [
+        {
+          "file": "backups/paper_trading_portfolio_manager.py.bak.20261231-132337",
+          "sha256": "415437f8e71c2d5e4e526d8e1c02496d4384d6e445a1f2f8250849f1920ffa86",
+          "exists": true
+        },
+        {
+          "file": "backups/paper_trading_portfolio_manager.py.bak.20261231-142314",
+          "sha256": "4777a08036cd7e1b6766b5a44dd3b26b60b5534724341e70bca1b68a95a81b81",
+          "exists": true
+        },
+        {
+          "file": "backups/paper_trading_portfolio_manager.py.bak.20261231-150418",
+          "sha256": "9574ab6a2c4d8f63101a26b336187c29976f2d68ea6e0c5fdf453de8ec724ec0",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "paper_trading/storage/file_store.py",
+      "current_sha256": "9ac02adb7f82cffa1f78ca994d741f217000d9d7cc3c0e1a7ccd855e21090e32",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "b3a38624c496ca8bcfaf7d2f29c0df3a2b25ef73d6cc9f9c673454844872b592",
+      "backups": [
+        {
+          "file": "backups/paper_trading_storage_file_store.py.bak.20261231-132337",
+          "sha256": "b3a38624c496ca8bcfaf7d2f29c0df3a2b25ef73d6cc9f9c673454844872b592",
+          "exists": true
+        },
+        {
+          "file": "backups/paper_trading_storage_file_store.py.bak.20261231-142314",
+          "sha256": "ed0ae9b5642815c7bc4526876679517a8324f7d03584aee3b2576f4e4bcb7a7c",
+          "exists": true
+        },
+        {
+          "file": "backups/paper_trading_storage_file_store.py.bak.20261231-150418",
+          "sha256": "fae050d87f31573e7d652611525fbe18430c9b604cd083bf7652d47e332dd6fe",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "paper_trading/journal/metrics.py",
+      "current_sha256": "8f63606fa7ce3fd77f0f70057cb58233c4aa97082b2de94967d0608dad87190f",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "f8da16bdc1a2b1290117c44731a64d7048c8b3d9c806b65773cc5ae5a2862087",
+      "backups": [
+        {
+          "file": "backups/paper_trading_journal_metrics.py.bak.20261231-132337",
+          "sha256": "f8da16bdc1a2b1290117c44731a64d7048c8b3d9c806b65773cc5ae5a2862087",
+          "exists": true
+        },
+        {
+          "file": "backups/paper_trading_journal_metrics.py.bak.20261231-150418",
+          "sha256": "9235c6738d6983de5834208bbf2b90baeea334f02f3fe84a6903e380678033d5",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "paper_trading/journal/service.py",
+      "current_sha256": "16ddb73b9b79fd40fd148d4fb78412f8077964a43c5470ef13efe097a9795f99",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "ee8f6c0401e47ffc3a22bf7e98dc118c988df7079abbb8d06400ed3a5d48566e",
+      "backups": [
+        {
+          "file": "backups/paper_trading_journal_service.py.bak.20261231-132337",
+          "sha256": "ee8f6c0401e47ffc3a22bf7e98dc118c988df7079abbb8d06400ed3a5d48566e",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "paper_trading/adapters/scanner_paper_adapter.py",
+      "current_sha256": "37469c624cdef5bef2a5281cdca8cad8e072479480c4db54c5baaf8b69522dac",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "eb7cef2569d8781813f200281407fa6306ae026cd06015804fb1e268b11f7666",
+      "backups": [
+        {
+          "file": "backups/paper_trading_adapters_scanner_paper_adapter.py.bak.20261231-132337",
+          "sha256": "eb7cef2569d8781813f200281407fa6306ae026cd06015804fb1e268b11f7666",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "paper_trading/orchestration/orchestrator.py",
+      "current_sha256": "729fb7d0b9039dfae6fc88d6641b064ae1f62040eff20fed0d168a373d755dc6",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "686a9fc22752326d64aab0296b100d8c07a6dc70068e452207407a3c83522f9e",
+      "backups": [
+        {
+          "file": "backups/paper_trading_orchestration_orchestrator.py.bak.20261231-132337",
+          "sha256": "686a9fc22752326d64aab0296b100d8c07a6dc70068e452207407a3c83522f9e",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "winning_trader/adapters/paper_trading.py",
+      "current_sha256": "bde7d4e5fe60aa7084117f8fc2c8397435f18237c7fc4e30af6f9ab3b84cff06",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "a18652937b6a1a03d3c12faa3c5a4be23dcf69b9e97b21ca28e6634854a8ae0d",
+      "backups": [
+        {
+          "file": "backups/winning_trader_adapters_paper_trading.py.bak.20261231-132337",
+          "sha256": "a18652937b6a1a03d3c12faa3c5a4be23dcf69b9e97b21ca28e6634854a8ae0d",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "dashboard.py",
+      "current_sha256": "138a5810ba76a438d954077155ce2bdc46fdb09ec2547c195ad740ed97116dcf",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "10889d577abaf08385bc0500300119a2b6a91e8c67474ec3f4208b3d7483723a",
+      "backups": [
+        {
+          "file": "backups/dashboard.py.bak.20261231-142314",
+          "sha256": "10889d577abaf08385bc0500300119a2b6a91e8c67474ec3f4208b3d7483723a",
+          "exists": true
+        },
+        {
+          "file": "backups/dashboard.py.bak.20261231-150418",
+          "sha256": "9b74e4d7f7e75598660b96944603ca63da191891019fb8452898f0dc921f7724",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "tests/paper_trading/test_synthetic_e2e_verification.py",
+      "current_sha256": "06b4361acacf4341cb150d59db1b66a41bdddbe1a8ed2753f8a517fd5be9ffcc",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": "d4c2b71f4403147ffdc073db1168fe746b508068feeee1a0f48d6b281fa49687",
+      "backups": [
+        {
+          "file": "backups/tests_paper_trading_test_synthetic_e2e_verification.py.bak.20261231-142314",
+          "sha256": "06b4361acacf4341cb150d59db1b66a41bdddbe1a8ed2753f8a517fd5be9ffcc",
+          "exists": true
+        },
+        {
+          "file": "backups/tests_paper_trading_test_synthetic_e2e_verification.py.bak.8bb9b4d",
+          "sha256": "d4c2b71f4403147ffdc073db1168fe746b508068feeee1a0f48d6b281fa49687",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "tests/paper_trading/test_portfolio_accounting_hardening.py",
+      "current_sha256": "6059a34b37214600818acfe30da9f0e694387d960fcb65f33ceb4dc80219a006",
+      "baseline_commit": "8bb9b4d5382f681613cb07e5542c7d7f3e5da7cc",
+      "baseline_sha256": null,
+      "backups": [
+        {
+          "file": "backups/tests_paper_trading_test_portfolio_accounting_hardening.py.bak.20261231-142314",
+          "sha256": "0fae37968ef57b0a17108b6b13ce9c2b4f2db67a4c4ab9c7055e58801a5daaf6",
+          "exists": true
+        },
+        {
+          "file": "backups/tests_paper_trading_test_portfolio_accounting_hardening.py.bak.20261231-150418",
+          "sha256": "a1140774abbacfc056c929d6afd63c4457a0646e42029330a3444dfc2824abc0",
+          "exists": true
+        },
+        {
+          "file": "backups/tests_paper_trading_test_portfolio_accounting_hardening.py.bak.20261231-192504",
+          "sha256": "9a349f0cd77448a8e0d75ac4c7cbddc58f008cbed0a9d28666be9b649ebc110e",
+          "exists": true
+        }
+      ]
+    }
+  ]
+}

@@ -241,6 +241,7 @@ class PaperTradingOrchestrator:
             manager = getattr(self._fill_executor, "portfolio_manager", None)
             pre_cash = manager.cash if manager is not None else 0.0
             pre_peak = manager._peak_equity if manager is not None else 0.0
+            pre_max_drawdown = manager._max_drawdown if manager is not None else 0.0
             pre_price = manager.get_market_price(order.symbol_id) if manager is not None else None
             pre_meta = (
                 manager.get_market_price_metadata(order.symbol_id) if manager is not None else None
@@ -330,6 +331,7 @@ class PaperTradingOrchestrator:
                     signal=signal,
                     pre_cash=pre_cash,
                     pre_peak=pre_peak,
+                    pre_max_drawdown=pre_max_drawdown,
                     had_pre_price=had_pre_price,
                     pre_price=pre_price,
                     had_pre_meta=had_pre_meta,
@@ -386,7 +388,8 @@ class PaperTradingOrchestrator:
         signal: ExplainableSignal,
         pre_cash: float,
         pre_peak: float,
-        had_pre_price: bool,
+        pre_max_drawdown: float = 0.0,
+        had_pre_price: bool = False,
         pre_price: tuple[float, UTCDateTime | None] | None,
         had_pre_meta: bool,
         pre_meta: dict[str, object] | None,
@@ -407,6 +410,7 @@ class PaperTradingOrchestrator:
                             pnl,
                             old_cash=pre_cash,
                             old_peak=pre_peak,
+                            old_max_drawdown=pre_max_drawdown,
                         )
                     else:
                         manager.rollback_open(
@@ -414,6 +418,7 @@ class PaperTradingOrchestrator:
                             pnl,
                             old_cash=pre_cash,
                             old_peak=pre_peak,
+                            old_max_drawdown=pre_max_drawdown,
                             had_price=had_pre_price,
                             old_price=pre_price,
                             had_meta=had_pre_meta,

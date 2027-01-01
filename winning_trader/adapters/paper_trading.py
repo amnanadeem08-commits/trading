@@ -400,7 +400,8 @@ def auto_paper_trade_wtse_decision(
                         existing_pnl_ids.add(stored_pnl.trade_id)
 
                 portfolio_mgr._cash = portfolio_mgr._recompute_cash()
-                portfolio_mgr._peak_equity = portfolio_mgr._restore_peak_equity()
+                portfolio_mgr.bind_state_store(resolved_store)
+                portfolio_mgr.restore_high_water_from_store(resolved_store)
 
             # Register current market price for mark-to-market valuation
             if decision.entry_reference and decision.entry_reference > 0:
@@ -564,6 +565,7 @@ def auto_paper_trade_wtse_decision(
 
             old_cash = portfolio_mgr.cash if portfolio_mgr is not None else 0.0
             old_peak = portfolio_mgr._peak_equity if portfolio_mgr is not None else 0.0
+            old_max_drawdown = portfolio_mgr._max_drawdown if portfolio_mgr is not None else 0.0
             old_price = portfolio_mgr.get_market_price(symbol) if portfolio_mgr is not None else None
             old_meta = portfolio_mgr.get_market_price_metadata(symbol) if portfolio_mgr is not None else None
             had_price = old_price is not None
@@ -771,6 +773,7 @@ def auto_paper_trade_wtse_decision(
                                 fill_result.pnl_entry,
                                 old_cash=old_cash,
                                 old_peak=old_peak,
+                                old_max_drawdown=old_max_drawdown,
                             )
                         else:
                             portfolio_mgr.rollback_open(
@@ -778,6 +781,7 @@ def auto_paper_trade_wtse_decision(
                                 fill_result.pnl_entry,
                                 old_cash=old_cash,
                                 old_peak=old_peak,
+                                old_max_drawdown=old_max_drawdown,
                                 had_price=had_price,
                                 old_price=old_price,
                                 had_meta=had_meta,

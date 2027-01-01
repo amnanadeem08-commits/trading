@@ -124,4 +124,9 @@ class PaperPerformanceMetrics(PlatformModel):
     average_return_pct: float | None = None
     average_risk_reward: float | None = None
     max_drawdown: float | None = Field(default=None, ge=0.0)
+    # Canonical mark-to-market drawdown from durable portfolio high-water state.
+    # None + portfolio_drawdown_available=False means accounting data is unavailable;
+    # 0.0 with available=True means a complete valuation with zero drawdown.
+    portfolio_max_drawdown: float | None = Field(default=None, ge=0.0)
+    portfolio_drawdown_available: bool = False
     signal_accuracy: float | None = Field(default=None, ge=0.0, le=1.0)
