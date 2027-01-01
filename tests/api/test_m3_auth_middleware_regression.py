@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
-import pytest
 from fastapi.testclient import TestClient
 
 import api.app as app_module
 import api.runtime as runtime
+
+if TYPE_CHECKING:
+    import pytest
 
 DUMMY_KEY = "m3-probe-test-key"
 
@@ -18,7 +21,11 @@ def _client(monkeypatch: pytest.MonkeyPatch, *, protect_all: bool) -> TestClient
         monkeypatch.setenv("API_AUTH_PROTECT_ALL_ROUTES", "true")
     else:
         monkeypatch.delenv("API_AUTH_PROTECT_ALL_ROUTES", raising=False)
-    monkeypatch.setattr(app_module, "_runtime", replace(app_module._runtime, protect_all_routes=protect_all))
+    monkeypatch.setattr(
+        app_module,
+        "_runtime",
+        replace(app_module._runtime, protect_all_routes=protect_all),
+    )
     monkeypatch.setattr(runtime, "get_health_payload", lambda: {
         "status": "ok", "version": "1.0.0", "timestamp": "2026-08-14T00:00:00+00:00",
         "services": {"api": "ok", "crypto": "available", "psx": "available", "pmex": "available"},

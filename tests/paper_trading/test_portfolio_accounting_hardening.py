@@ -42,15 +42,14 @@ from paper_trading import (
     reset_position_ledger,
 )
 from paper_trading.adapters.scanner_paper_adapter import auto_paper_trade_scanner_results
-from paper_trading.journal.service import set_default_paper_journal_service
-from paper_trading.registry.paper_registry import PaperSessionRegistry
-from paper_trading.contracts.ledger import PnLLedgerEntry, PositionLedgerEntry, PositionStatus
+from paper_trading.contracts.ledger import PnLLedgerEntry
 from paper_trading.contracts.paper_order import PaperOrderSide
 from paper_trading.contracts.portfolio import PaperPortfolioState
 from paper_trading.exceptions import PaperStorageError
 from paper_trading.journal.metrics import compute_performance_metrics
-from paper_trading.journal.service import PaperJournalService
+from paper_trading.journal.service import PaperJournalService, set_default_paper_journal_service
 from paper_trading.ledger import PnLLedger, PositionLedger
+from paper_trading.registry.paper_registry import PaperSessionRegistry
 
 T0 = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
 
@@ -1146,7 +1145,8 @@ def test_cross_process_observations_keep_monotonic_high_water(tmp_path: Path) ->
         "from pathlib import Path\n"
         "from paper_trading import FilePaperTradingStore, FillConfig\n"
         "base, equity, ready, go = sys.argv[1:5]\n"
-        "store = FilePaperTradingStore(base_dir=base, market_id='crypto:binance', quote_currency='USDT')\n"
+        "store = FilePaperTradingStore(base_dir=base, market_id='crypto:binance', "
+        "quote_currency='USDT')\n"
         "Path(ready).write_text('ready')\n"
         "deadline = time.monotonic() + 20\n"
         "while not Path(go).exists():\n"

@@ -2254,7 +2254,7 @@ class FilePaperTradingStore:
                 f.write("\n")
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(tmp_path, self._high_water_path)
+            tmp_path.replace(self._high_water_path)
         except OSError as exc:
             raise PaperStorageError(
                 f"Failed to persist high-water state to {self._high_water_path}: {exc}"
@@ -2497,7 +2497,8 @@ class FilePaperTradingStore:
         as_of: UTCDateTime | None = None,
         persist_high_water: bool = True,
     ) -> PaperPortfolioState:
-        """Compute the current portfolio state from durably recorded positions and PnL with mark-to-market equity.
+        """Compute the current portfolio state from durably recorded positions and PnL
+        with mark-to-market equity.
 
         Set ``persist_high_water=False`` for read-only callers: the persisted
         high-water state is read but never written.
