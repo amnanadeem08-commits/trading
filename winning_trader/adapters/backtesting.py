@@ -22,6 +22,7 @@ from strategy_builder.examples import (
     macd_volume_confirmation_strategy,
 )
 from winning_trader.contracts.backtest_report import (
+    WTSE_PRIMARY_BENCHMARK_ID,
     WTSEBacktestReport,
     WTSEBenchmarkMetric,
     WTSEFactorAttribution,
@@ -42,6 +43,19 @@ if TYPE_CHECKING:
     from market_data.models.candle import Candle
     from strategy_builder.contracts import PositionContext, StrategyDefinition
     from winning_trader.contracts.decision import WTSEDecision
+
+
+def _equity_curve_max_drawdown_pct(equity_curve: Sequence[float]) -> float:
+    """Compute peak-to-trough max drawdown as a percentage of peak equity."""
+    if not equity_curve:
+        return 0.0
+    peak = equity_curve[0]
+    max_dd = 0.0
+    for equity in equity_curve:
+        peak = max(peak, equity)
+        if peak > 0.0:
+            max_dd = max(max_dd, (peak - equity) / peak)
+    return round(max_dd * 100.0, 2)
 
 
 def default_wtse_backtest_engine() -> WinningTraderEngine:
@@ -380,6 +394,7 @@ class WTSEBacktestAdapter:
 
         # 4. Regime-Partitioned Trade Performance
         trade_regime_map: list[tuple[BacktestTradeResult, str, str]] = []
+        trade_strategy_map: dict[str, dict[str, str]] = {}
         for trade in run_result.trades:
             if trade.lifecycle == BacktestTradeLifecycle.REJECTED:
                 continue
@@ -398,12 +413,17 @@ class WTSEBacktestAdapter:
                 matched_d = decisions_by_timestamp.get(trade.entry_at.isoformat())
 
             reg_val = matched_d.regime.value if matched_d else "UNCERTAIN"
+            strat_id = matched_d.strategy_id if matched_d and matched_d.strategy_id else "unknown"
             strat_val = (
                 (matched_d.strategy_name or matched_d.strategy_id)
                 if matched_d and (matched_d.strategy_name or matched_d.strategy_id)
                 else "unknown"
             )
             trade_regime_map.append((trade, reg_val, strat_val))
+            trade_strategy_map[trade.trade_id] = {
+                "strategy_id": strat_id,
+                "strategy_name": strat_val,
+            }
 
         all_regimes = sorted(
             list(
@@ -496,13 +516,14 @@ class WTSEBacktestAdapter:
         # 5. Baseline Comparisons
         benchmark_comparisons: list[WTSEBenchmarkMetric] = [
             WTSEBenchmarkMetric(
+                strategy_id=WTSE_PRIMARY_BENCHMARK_ID,
                 strategy_name="WinningTraderEngine (Multi-Factor)",
                 total_trades=run_result.summary.total_trades,
                 winning_trades=run_result.summary.wins,
                 losing_trades=run_result.summary.losses,
                 win_rate_pct=round((run_result.summary.win_rate or 0.0) * 100.0, 2),
                 net_pnl=round(run_result.summary.net_pnl, 2),
-                max_drawdown_pct=round((run_result.summary.max_drawdown or 0.0) * 100.0, 2),
+                max_drawdown_pct=_equity_curve_max_drawdown_pct(run_result.equity_curve),
                 profit_factor=run_result.summary.profit_factor,
             )
         ]
@@ -535,6 +556,7 @@ class WTSEBacktestAdapter:
             bh_win = bh_net_pnl > 0.0
             benchmark_comparisons.append(
                 WTSEBenchmarkMetric(
+                    strategy_id="buy_and_hold",
                     strategy_name="Buy and Hold Benchmark",
                     total_trades=1,
                     winning_trades=1 if bh_win else 0,
@@ -557,13 +579,14 @@ class WTSEBacktestAdapter:
                 base_res = runner.run(base_req)
                 benchmark_comparisons.append(
                     WTSEBenchmarkMetric(
+                        strategy_id=strat.strategy_id,
                         strategy_name=strat.name,
                         total_trades=base_res.summary.total_trades,
                         winning_trades=base_res.summary.wins,
                         losing_trades=base_res.summary.losses,
                         win_rate_pct=round((base_res.summary.win_rate or 0.0) * 100.0, 2),
                         net_pnl=round(base_res.summary.net_pnl, 2),
-                        max_drawdown_pct=round((base_res.summary.max_drawdown or 0.0) * 100.0, 2),
+                        max_drawdown_pct=_equity_curve_max_drawdown_pct(base_res.equity_curve),
                         profit_factor=base_res.summary.profit_factor,
                     )
                 )
@@ -588,5 +611,6 @@ class WTSEBacktestAdapter:
                 "spread_bps": request.config.spread_bps,
                 "slippage_bps": request.config.slippage_bps,
                 "commission_bps": request.config.commission_bps,
+                "trade_strategy_attribution": trade_strategy_map,
             },
         )

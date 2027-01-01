@@ -10,6 +10,8 @@ from backtesting.contracts.summary import BacktestSummary  # noqa: TC001
 from backtesting.contracts.trade import BacktestTradeResult  # noqa: TC001
 from models.common import PlatformModel
 
+WTSE_PRIMARY_BENCHMARK_ID = "wtse_multi_factor"
+
 
 class WTSERegimeOccupancy(PlatformModel):
     """Distribution of market regimes across backtested candle horizon."""
@@ -72,6 +74,7 @@ class WTSEBenchmarkMetric(PlatformModel):
     net_pnl: float
     max_drawdown_pct: float = Field(ge=0.0)
     profit_factor: float | None = None
+    strategy_id: str | None = None
 
 
 class WTSEBacktestReport(PlatformModel):

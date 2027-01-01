@@ -28,6 +28,7 @@ from pydantic import Field  # noqa: E402
 
 from backtesting.contracts.config import BacktestConfig  # noqa: E402
 from backtesting.contracts.request import BacktestRequest  # noqa: E402
+from backtesting.contracts.trade import BacktestTradeOutcome  # noqa: E402
 from market_data.adapters.historical_dataset_pipeline import HistoricalDatasetPipeline  # noqa: E402
 from models.common import PlatformModel  # noqa: E402
 from models.market import normalize_market_id  # noqa: E402
@@ -37,6 +38,7 @@ from strategy_builder.examples import (  # noqa: E402
 )
 from winning_trader.adapters.backtesting import WTSEBacktestAdapter  # noqa: E402
 from winning_trader.contracts.backtest_report import (  # noqa: E402, TC001
+    WTSE_PRIMARY_BENCHMARK_ID,
     WTSEBacktestReport,
     WTSEBenchmarkMetric,
     WTSERegimePerformance,
@@ -83,6 +85,8 @@ class AssetCampaignResult(PlatformModel):
     backtest_report: WTSEBacktestReport
     regime_partition: list[WTSERegimePerformance] = Field(default_factory=list)
     strategy_attribution: list[StrategyAttribution] = Field(default_factory=list)
+    unattributed_trades_count: int = Field(ge=0, default=0)
+    unattributed_net_pnl: float = Field(default=0.0)
     benchmark_comparisons: list[WTSEBenchmarkMetric] = Field(default_factory=list)
 
 
@@ -129,7 +133,11 @@ def render_campaign_tearsheet_markdown(report: WTSECampaignReport) -> str:
     total_candles = gs.get("total_candles", 0)
     pf_global = gs.get("profit_factor")
     pf_global_str = f"{pf_global:.2f}" if pf_global is not None else "N/A"
-    max_dd = gs.get("max_drawdown_pct", 0.0)
+    max_dd = gs.get("max_drawdown_pct")
+    max_dd_status = gs.get("max_drawdown_status", "AVAILABLE")
+    max_dd_str = f"{max_dd:.2f}%" if max_dd is not None else f"N/A ({max_dd_status})"
+    total_unattributed_trades = gs.get("total_unattributed_trades", 0)
+    total_unattributed_net_pnl = gs.get("total_unattributed_net_pnl", 0.0)
 
     md = [
         "# WTSE Historical Backtesting Campaign — Executive Tearsheet",
@@ -157,9 +165,11 @@ def render_campaign_tearsheet_markdown(report: WTSECampaignReport) -> str:
         f"| **Unadjusted Gross PnL** | **${total_unadjusted_gross:,.2f}** | Pre-slippage gross reference (Gross Fill + Slippage) |",
         f"| **Net Realized PnL** | **${total_net:,.2f}** | Final portfolio outcome: Gross Fill PnL minus Commission |",
         f"| **Total Closed Trades** | **{total_trades}** | {wins} Wins / {losses} Losses |",
+        f"| **Unattributed Closed Trades** | **{total_unattributed_trades}** | "
+        f"Net PnL: ${total_unattributed_net_pnl:,.2f} |",
         f"| **Portfolio Win Rate** | **{win_rate:.2f}%** | Multi-factor risk-gated execution |",
         f"| **Portfolio Profit Factor** | **{pf_global_str}** | Aggregate Gross Win / Gross Loss |",
-        f"| **Max Asset Drawdown** | **{max_dd:.2f}%** | Peak-to-trough equity decline |",
+        f"| **Max Asset Drawdown** | **{max_dd_str}** | Peak-to-trough equity decline |",
         "",
         "---",
         "",
@@ -243,9 +253,15 @@ def render_campaign_tearsheet_markdown(report: WTSECampaignReport) -> str:
                     f"| `{asset.symbol_id}` | `{sa.strategy_name}` | {sa.trades_count} | {reg_str} | "
                     f"${sa.net_pnl:,.2f} | {sa.win_rate_pct:.1f}% | `{check}` |"
                 )
-        else:
+        elif asset.unattributed_trades_count == 0:
             md.append(
                 f"| `{asset.symbol_id}` | *No signals emitted (capital protected)* | 0 | None | $0.00 | 0.0% | `COMPLIANT` |"
+            )
+        if asset.unattributed_trades_count > 0:
+            md.append(
+                f"| `{asset.symbol_id}` | *Unattributed trades* | "
+                f"{asset.unattributed_trades_count} | None | ${asset.unattributed_net_pnl:,.2f} | "
+                "N/A | `EXCLUDED FROM NAMED STRATEGIES` |"
             )
 
     md.extend(
@@ -404,6 +420,17 @@ def run_wtse_historical_campaign(
 
         # 4. Strategy Attribution Calculation
         strategy_attributions: list[StrategyAttribution] = []
+        closed_outcomes = {
+            BacktestTradeOutcome.WIN,
+            BacktestTradeOutcome.LOSS,
+            BacktestTradeOutcome.BREAKEVEN,
+        }
+        closed_trades = [t for t in report.trades if t.outcome in closed_outcomes]
+        raw_trade_strategy_map = report.metadata.get("trade_strategy_attribution", {})
+        trade_strategy_map = (
+            raw_trade_strategy_map if isinstance(raw_trade_strategy_map, dict) else {}
+        )
+        attributed_trade_ids: set[str] = set()
         if report.strategy_selections:
             for ss in report.strategy_selections:
                 # Active regimes for this strategy from regime performance
@@ -417,16 +444,38 @@ def run_wtse_historical_campaign(
                 if is_dip and active_regs and set(active_regs) != {"BEARISH"}:
                     dip_buyer_exclusively_bearish = False
 
+                strat_trades = []
+                for trade in closed_trades:
+                    metadata_entry = trade_strategy_map.get(trade.trade_id)
+                    if not isinstance(metadata_entry, dict):
+                        continue
+                    if metadata_entry.get("strategy_id") == ss.strategy_id:
+                        strat_trades.append(trade)
+                attributed_trade_ids.update(t.trade_id for t in strat_trades)
+                strat_wins = sum(1 for t in strat_trades if t.net_pnl > 0.0)
+                strat_net_pnl = round(sum(t.net_pnl for t in strat_trades), 2)
+                strat_win_rate = (
+                    round((strat_wins / len(strat_trades)) * 100.0, 2)
+                    if strat_trades
+                    else 0.0
+                )
+
                 strategy_attributions.append(
                     StrategyAttribution(
                         strategy_id=ss.strategy_id,
                         strategy_name=ss.strategy_name,
-                        trades_count=ss.signals_count,
+                        trades_count=len(strat_trades),
                         regimes_active=active_regs,
-                        net_pnl=0.0,
-                        win_rate_pct=0.0,
+                        net_pnl=strat_net_pnl,
+                        win_rate_pct=strat_win_rate,
                     )
                 )
+
+        unattributed_trades = [
+            t for t in closed_trades if t.trade_id not in attributed_trade_ids
+        ]
+        unattributed_trades_count = len(unattributed_trades)
+        unattributed_net_pnl = round(sum(t.net_pnl for t in unattributed_trades), 2)
 
         asset_results.append(
             AssetCampaignResult(
@@ -437,6 +486,8 @@ def run_wtse_historical_campaign(
                 backtest_report=report,
                 regime_partition=report.regime_performance,
                 strategy_attribution=strategy_attributions,
+                unattributed_trades_count=unattributed_trades_count,
+                unattributed_net_pnl=unattributed_net_pnl,
                 benchmark_comparisons=report.benchmark_comparisons,
             )
         )
@@ -457,7 +508,7 @@ def run_wtse_historical_campaign(
     tot_fees = round(sum(ar.backtest_report.summary.total_fees for ar in asset_results), 2)
     tot_unadjusted_gross = round(
         sum(
-            (getattr(ar.backtest_report.summary, "unadjusted_gross_pnl", None) or 
+            (getattr(ar.backtest_report.summary, "unadjusted_gross_pnl", None) or
              (ar.backtest_report.summary.gross_pnl + getattr(ar.backtest_report.summary, "total_slippage", 0.0)))
             for ar in asset_results
         ), 2
@@ -470,11 +521,34 @@ def run_wtse_historical_campaign(
         if tot_gross_loss > 0.0
         else (round(tot_gross_wins, 2) if tot_gross_wins > 0.0 else None)
     )
-    max_dd_portfolio = (
-        max((ar.backtest_report.summary.max_drawdown or 0.0) for ar in asset_results) * 100.0
-        if asset_results
-        else 0.0
-    )
+    tot_unattributed_trades = sum(ar.unattributed_trades_count for ar in asset_results)
+    tot_unattributed_net_pnl = round(sum(ar.unattributed_net_pnl for ar in asset_results), 2)
+
+    wtse_max_dd_values: list[float] = []
+    max_dd_status = "AVAILABLE"
+    max_dd_error: str | None = None
+    if not asset_results:
+        max_dd_status = "NO_ASSETS"
+    for ar in asset_results:
+        matching_benchmarks = [
+            bm
+            for bm in ar.backtest_report.benchmark_comparisons
+            if bm.strategy_id == WTSE_PRIMARY_BENCHMARK_ID
+        ]
+        if len(matching_benchmarks) != 1:
+            max_dd_status = "UNAVAILABLE"
+            max_dd_error = (
+                f"Expected exactly one WTSE benchmark with strategy_id "
+                f"'{WTSE_PRIMARY_BENCHMARK_ID}' for {ar.symbol_id}; "
+                f"found {len(matching_benchmarks)}."
+            )
+            break
+        wtse_max_dd_values.append(matching_benchmarks[0].max_drawdown_pct)
+    if max_dd_status == "AVAILABLE":
+        max_dd_portfolio: float | None = round(max(wtse_max_dd_values), 2)
+    else:
+        max_dd_portfolio = None
+
     init_cash_tot = round(initial_cash * len(asset_results), 2)
     fin_equity_tot = round(init_cash_tot + tot_net_pnl, 2)
     win_rate_global = round((tot_wins / tot_trades) * 100.0, 2) if tot_trades > 0 else 0.0
@@ -494,7 +568,11 @@ def run_wtse_historical_campaign(
         "total_unadjusted_gross_pnl": tot_unadjusted_gross,
         "total_net_pnl": tot_net_pnl,
         "profit_factor": portfolio_pf,
-        "max_drawdown_pct": round(max_dd_portfolio, 2),
+        "max_drawdown_pct": max_dd_portfolio,
+        "max_drawdown_status": max_dd_status,
+        "max_drawdown_error": max_dd_error,
+        "total_unattributed_trades": tot_unattributed_trades,
+        "total_unattributed_net_pnl": tot_unattributed_net_pnl,
         "initial_cash_total": init_cash_tot,
         "final_equity_total": fin_equity_tot,
     }

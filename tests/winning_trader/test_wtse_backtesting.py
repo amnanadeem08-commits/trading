@@ -1,4 +1,4 @@
-"""Deterministic unit and integration tests for WTSE historical backtesting adapter (TASK-WTSE-005)."""
+"""Deterministic tests for WTSE historical backtesting adapter (TASK-WTSE-005)."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ import pytest
 
 from backtesting.contracts.config import BacktestConfig
 from backtesting.contracts.request import BacktestRequest
-from backtesting.engine.runner import BacktestRunner
+from backtesting.contracts.run import BacktestRunResult
+from backtesting.engine.metrics import compute_backtest_summary
 from market_data.models.candle import Candle
 from models.decision import DecisionState
-from strategy_builder.contracts import StrategyDefinition
 from strategy_builder.examples import (
     ema_crossover_rsi_strategy,
     macd_volume_confirmation_strategy,
@@ -23,11 +23,7 @@ from winning_trader.adapters.backtesting import (
     make_wtse_strategy_evaluator,
     wtse_decision_to_signal,
 )
-from winning_trader.contracts.decision import WTSEDecision
-from winning_trader.engine.winning_trader_engine import WinningTraderEngine
-from winning_trader.ml.concrete_ml_provider import ConcreteMLPredictionProvider
-from winning_trader.nlp.concrete_nlp_provider import ConcreteNLPSentimentProvider
-from winning_trader.regime.regime_state import MarketRegime
+from winning_trader.contracts.backtest_report import WTSE_PRIMARY_BENCHMARK_ID
 
 
 def _create_candles(
@@ -137,7 +133,7 @@ def test_t02_wtse_decision_to_signal_maps_wait_and_hold_to_none() -> None:
 
 
 def test_t03_make_wtse_strategy_evaluator_conformance() -> None:
-    """T03: make_wtse_strategy_evaluator conforms to BacktestRequest.strategy_evaluator callable signature."""
+    """T03: make_wtse_strategy_evaluator matches the BacktestRequest callable signature."""
     engine = default_wtse_backtest_engine()
     evaluator = make_wtse_strategy_evaluator(
         engine,
@@ -310,7 +306,7 @@ def test_t07_deterministic_repeated_runs_produce_identical_metrics() -> None:
 
 
 def test_t08_real_market_historical_simulation_btc() -> None:
-    """T08: Historical simulation over real-market BTC/USDT 1h candle dataset executes without crash."""
+    """T08: Historical simulation over real-market BTC/USDT 1h data executes without crash."""
     from scripts.simulate_wtse_historical import load_candles_from_jsonl
 
     data_path = Path("data/research/crypto/BTC_USDT_1h/candles.jsonl")
@@ -398,3 +394,65 @@ def test_t10_insufficient_candles_handled_safely() -> None:
     with pytest.raises(Exception) as exc:
         adapter.run(request)
     assert "Need at least" in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# T11: Max Drawdown Percentage Reporting Regression
+# ---------------------------------------------------------------------------
+
+
+def test_t11_max_drawdown_pct_uses_equity_curve_percentage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WTSE and baseline max_drawdown_pct must use equity-curve percentage, not dollars x 100."""
+    equity_curve = (10_000.0, 12_000.0, 9_000.0, 9_500.0)
+    summary = compute_backtest_summary(
+        (),
+        candles_processed=40,
+        initial_cash=10_000.0,
+        equity_curve=equity_curve,
+    )
+    assert summary.max_drawdown == pytest.approx(3_000.0)
+
+    fake_result = BacktestRunResult(
+        run_id="run-dd-regression",
+        symbol_id="BTC/USDT",
+        market_id="crypto:binance",
+        timeframe="1h",
+        strategy_version="1.0.0",
+        trades=(),
+        summary=summary,
+        started_at=datetime(2026, 1, 1, tzinfo=UTC),
+        completed_at=datetime(2026, 1, 1, 1, tzinfo=UTC),
+        equity_curve=equity_curve,
+    )
+
+    class _FakeRunner:
+        def run(self, request: BacktestRequest) -> BacktestRunResult:
+            return fake_result
+
+    monkeypatch.setattr(
+        "winning_trader.adapters.backtesting.BacktestRunner",
+        lambda: _FakeRunner(),
+    )
+
+    candles = _create_candles([100.0 + i for i in range(40)])
+    request = BacktestRequest(
+        symbol_id="BTC/USDT",
+        market_id="crypto:binance",
+        timeframe="1h",
+        candles=tuple(candles),
+        config=BacktestConfig(min_bars_for_signal=20, initial_cash=10_000.0),
+    )
+
+    report = WTSEBacktestAdapter().run(
+        request,
+        baseline_strategies=[ema_crossover_rsi_strategy()],
+    )
+
+    wtse_benchmark = report.benchmark_comparisons[0]
+    baseline_benchmark = report.benchmark_comparisons[1]
+    assert wtse_benchmark.strategy_id == WTSE_PRIMARY_BENCHMARK_ID
+    assert baseline_benchmark.strategy_id == ema_crossover_rsi_strategy().strategy_id
+    assert wtse_benchmark.max_drawdown_pct == 25.0
+    assert baseline_benchmark.max_drawdown_pct == 25.0
